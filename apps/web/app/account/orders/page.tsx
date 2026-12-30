@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 
 import { ChipFilter } from '../../../components/chip-filter'
 import { BagIcon } from '../../../components/icons'
+import { PayOrderButton } from '../../../components/order-actions'
 import { OrderListSkeleton } from '../../../components/product-skeleton'
 import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
@@ -69,11 +70,12 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                   ) : null}
                   <div className="order-card-foot">
                     <strong className="order-total" style={group === 'cancelled' ? { color: 'var(--text-muted)' } : undefined}>
-                      {formatWon(total)}{group === 'cancelled' ? ' 환불 완료' : ''}
+                      {formatWon(total)}
                     </strong>
                     <span className="address-actions">
-                      {group === 'pending' ? <Link className="button dark small" href="/checkout">결제하기</Link> : null}
-                      {group === 'delivered' ? <Link className="button dark small" href={`/account/orders/${order.orderId}`}>리뷰 작성</Link> : null}
+                      {group === 'pending' ? <PayOrderButton orderId={order.orderId} small /> : null}
+                      {group === 'delivered' ? <Link className="button dark small" href={`/account/orders/${order.orderId}`}>구매 확정</Link> : null}
+                      {group === 'confirmed' ? <Link className="button dark small" href={`/account/orders/${order.orderId}`}>리뷰 작성</Link> : null}
                       {group === 'shipping' ? <Link className="button ghost small" href="/account/deliveries">배송 조회</Link> : null}
                       <Link className="button ghost small" href={`/account/orders/${order.orderId}`}>상세 보기</Link>
                     </span>

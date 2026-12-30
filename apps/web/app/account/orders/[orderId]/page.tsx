@@ -9,20 +9,19 @@ import { OrderActions } from '../../../../components/order-actions'
 import { ReviewForm } from '../../../../components/review-form'
 import { Sentences } from '../../../../components/sentences'
 import { formatStamp } from '../../../../lib/format'
-import { orderBadgeClass, orderGroup, orderStateLabel } from '../../../../lib/order-state'
+import { orderBadgeClass, orderGroup, orderNotice, orderStateLabel } from '../../../../lib/order-state'
 import { admitted, getOrderDetail } from '../../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '주문 상세' }
 
 interface OrderDetailPageProps { params: Promise<{ orderId: string }> }
 
-const refundSentences = ['환불이 완료되었습니다.', '카드사에 따라 실제 입금까지 3~5 영업일이 걸릴 수 있습니다.'] as const
-
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
   const { orderId } = await params
   const order = await admitted(`/account/orders/${orderId}`, getOrderDetail(Number(orderId)))
   if (!order) notFound()
   const group = orderGroup(order.orderState)
+  const notice = orderNotice(order.orderState, order.payment?.state)
   const orderLabel = order.orderNo ?? order.orderId
 
   return (
@@ -34,13 +33,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         <span className="muted" style={{ fontSize: 13.5 }}>{formatStamp(order.orderDate)} {group === 'pending' ? '주문' : '결제'}</span>
       </div>
 
-      {group === 'pending' ? (
-        <Banner icon={<AlertIcon />} tone="warn">
-          결제가 완료되지 않은 주문입니다. 기한 내에 결제하지 않으면 자동 취소됩니다.
-        </Banner>
-      ) : null}
-      {group === 'cancelled' ? (
-        <Banner icon={<InfoIcon />} tone="info"><Sentences sentences={refundSentences} /></Banner>
+      {notice ? (
+        <Banner icon={group === 'pending' ? <AlertIcon /> : <InfoIcon />} tone={group === 'pending' ? 'warn' : 'info'}><Sentences sentences={notice} /></Banner>
       ) : null}
 
       <div className="order-detail-items">
@@ -52,7 +46,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             </div>
             <div className="order-detail-item-right">
               <strong>{formatWon(item.purchasePrice * item.quantity)}</strong>
-              {group === 'delivered'
+              {group === 'confirmed'
                 ? <ReviewForm orderDate={order.orderDate ?? undefined} orderId={order.orderId} productId={item.productId} productName={item.productName} />
                 : <Link className="button ghost small" href={`/products/${item.productId}`}>재구매</Link>}
             </div>
@@ -67,7 +61,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         {order.pointPrice ? <div><dt>포인트 사용</dt><dd className="is-discount">−{formatWon(order.pointPrice)}</dd></div> : null}
         {order.totalRealAmount != null ? (
           <div className="order-summary-total">
-            <dt>{group === 'cancelled' ? '환불 금액' : group === 'pending' ? '결제 예정' : '결제 금액'}</dt>
+            <dt>{group === 'cancelled' ? '주문 금액' : group === 'pending' ? '결제 예정' : '결제 금액'}</dt>
             <dd>{formatWon(order.totalRealAmount)}</dd>
           </div>
         ) : null}
@@ -88,7 +82,6 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
       ) : null}
 
       <div className="form-actions" style={{ marginTop: 30 }}>
-        {group === 'pending' ? <Link className="button dark" href="/checkout">결제하기</Link> : null}
         <OrderActions orderId={order.orderId} orderNo={order.orderNo} orderState={order.orderState} />
         <Link className="button ghost" href="/support">문의하기</Link>
       </div>
