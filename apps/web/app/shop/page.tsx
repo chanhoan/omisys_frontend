@@ -29,17 +29,15 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   const pageHref = (nextPage: number) => { const params = new URLSearchParams(baseQuery); params.set('page', String(nextPage)); return `/shop?${params.toString()}` }
   const paginationStart = productPage ? Math.min(Math.max(pageNum - 1, 0), Math.max(productPage.totalPages - 3, 0)) : 0
   const paginationPages = productPage ? Array.from({ length: Math.min(3, productPage.totalPages) }, (_, index) => paginationStart + index) : []
-  const activeCategory = categories?.find((category) => category.categoryId === categoryIdNum)
+  const activeCategory = categories?.flatMap((category) => [category, ...(category.subCategories ?? [])]).find((category) => category.categoryId === categoryIdNum)
 
   return <section className="listing-page section">
     <div className="listing-title">
       <div>
-        <p className="eyebrow">{activeCategory ? `STORE · ${activeCategory.name}` : 'STORE'}</p>
-        <h1>{activeCategory ? `${activeCategory.name}.` : '스토어.'}</h1>
+        <h1>{activeCategory ? activeCategory.name : '스토어'}</h1>
       </div>
-      {productPage ? <p>{activeCategory ? `${productPage.totalElements}개 제품` : `전체 ${productPage.totalElements}개 제품`}</p> : null}
     </div>
-    <Suspense fallback={<ProductGridSkeleton count={1} />}><CategoryFilter categories={categories ?? []} currentCategoryId={categoryIdNum} defaultSort="popular" /></Suspense>
+    <Suspense fallback={<ProductGridSkeleton count={1} />}><CategoryFilter categories={categories ?? []} resultText={productPage ? `${productPage.totalElements.toLocaleString('ko-KR')}개 제품` : undefined} /></Suspense>
     {productPage === null ? <StateBlock
       action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href={currentHref}>다시 시도</Link><Link className="button ghost" href="/support">고객지원</Link></div>}
       description={<Sentences sentences={errorSentences} />}

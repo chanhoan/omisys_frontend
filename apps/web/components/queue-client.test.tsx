@@ -1,10 +1,10 @@
 import '@testing-library/jest-dom/vitest'
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/link', () => ({ default: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }))
-const router = { replace: vi.fn() }
+const router = { replace: vi.fn(), push: vi.fn() }
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
 import { QueueClient } from './queue-client'
@@ -27,6 +27,7 @@ describe('QueueClient', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     router.replace.mockClear()
+    router.push.mockClear()
     clearQueuedIntent()
     rememberQueueIntent({
       method: 'POST',
@@ -51,11 +52,27 @@ describe('QueueClient', () => {
     render(<QueueClient />)
     await flushQueueRequest()
 
-    expect(screen.getByText(/앞에/)).toHaveTextContent('앞에 4명')
-    // 상태 변화는 읽어주되, 매초 바뀌는 카운트다운은 읽지 않는다.
-    expect(screen.getByText(/앞에/).closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
-    expect(screen.getByText(/초 후 재확인/)).toHaveAttribute('aria-live', 'off')
-    expect(screen.getByLabelText('대기 순번 5번')).toHaveTextContent('5내 순번')
+    const ahead = screen.getByText('내 앞에').closest('[aria-live]')
+    expect(ahead).toHaveTextContent('내 앞에4명')
+    expect(ahead).toHaveAttribute('aria-live', 'polite')
+    // 인원 숫자만 읽어준다. 화면 전체를 감싸면 바뀔 때마다 안내문까지 읽힌다.
+    expect(ahead).not.toContainElement(screen.getByRole('heading', { level: 1 }))
+    expect(screen.getByRole('progressbar', { name: '대기 진행률' })).toBeVisible()
+  })
+
+  it('drops the pending order only after the shopper confirms leaving', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(queueResponse(202, { state: 'WAITING', rank: 5, retryAfterSeconds: 30 })))
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    fireEvent.click(screen.getByRole('button', { name: '대기 그만하기' }))
+    fireEvent.click(screen.getByRole('button', { name: '계속 기다리기' }))
+    expect(getQueuedIntent()).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '대기 그만하기' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '대기 그만하기' }))
+    expect(getQueuedIntent()).toBeNull()
+    expect(router.push).toHaveBeenCalledWith('/shop')
   })
 
   it('uses the longest server retry interval before polling again', async () => {
@@ -67,7 +84,6 @@ describe('QueueClient', () => {
 
     await flushQueueRequest()
     expect(screen.getByText('거의 다 왔습니다')).toBeVisible()
-    expect(screen.getByText(/초 후 재확인/)).toHaveTextContent('40')
     await act(() => vi.advanceTimersByTimeAsync(39_999))
     expect(fetch).toHaveBeenCalledTimes(1)
     await act(() => vi.advanceTimersByTimeAsync(1))
@@ -155,7 +171,7 @@ describe('QueueClient', () => {
     await flushQueueRequest()
 
     expect(fetch).toHaveBeenLastCalledWith('/api/orders', expect.objectContaining({ method: 'POST' }))
-    expect(screen.getByText(/앞에/)).toHaveTextContent('앞에 39명')
+    expect(screen.getByText('내 앞에').parentElement).toHaveTextContent('내 앞에39명')
   })
 
   it('opens the page the shopper was waiting for', async () => {
@@ -176,7 +192,6 @@ describe('QueueClient', () => {
     render(<QueueClient />)
     await flushQueueRequest()
 
-    expect(screen.getByText(/초 후 재확인/)).toHaveTextContent('30')
     await act(() => vi.advanceTimersByTimeAsync(29_999))
     expect(fetch).toHaveBeenCalledTimes(1)
     await act(() => vi.advanceTimersByTimeAsync(1))

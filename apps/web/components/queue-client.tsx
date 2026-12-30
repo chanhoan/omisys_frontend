@@ -7,13 +7,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { resolveCheckoutUrl } from '../lib/checkout-url'
 import { sessionFetch } from '../lib/session'
+import { ConfirmDialog } from './confirm-dialog'
 import { CloseIcon } from './icons'
-import { claimQueuedIntent, getQueuedIntent, type QueueIntent, rememberQueueIntent } from './queue-intent-store'
+import { claimQueuedIntent, clearQueuedIntent, getQueuedIntent, type QueueIntent, rememberQueueIntent } from './queue-intent-store'
 import { Sentences } from './sentences'
 
 type QueueView =
   | { kind: 'checking' }
-  | { kind: 'waiting'; rank: number; retryAfterSeconds: number }
+  | { kind: 'waiting'; rank: number }
   | { kind: 'replaying' }
   | { kind: 'expired' }
   | { kind: 'missing-intent' }
@@ -21,12 +22,10 @@ type QueueView =
   | { kind: 'unconfirmed' }
   | { kind: 'error'; message: string }
 
-const DIAL_CIRCUMFERENCE = 339.3
 const NEAR_FRONT_RANK = 10
 
-const waitSentences = ['동시 접속이 많아 순서대로 입장하고 있습니다.', '이 화면을 유지하면 자동으로 입장됩니다.'] as const
-const nearSentences = ['곧 입장합니다.', '결제 정보를 미리 준비해두시면 더 빠르게 주문할 수 있습니다.'] as const
-const waitHintSentences = ['창을 닫으면 순번이 사라집니다.', '새로고침해도 순번은 유지됩니다.'] as const
+const requestHintSentences = ['이 화면을 닫거나 새로고침하면 주문이 취소됩니다.'] as const
+const pageHintSentences = ['새로고침해도 순번은 유지됩니다.'] as const
 const expiredSentences = ['일정 시간 응답이 없어 순번이 해제되었습니다.', '다시 시도하면 새 순번을 받습니다.'] as const
 const missingSentences = ['대기 중이던 요청이 남아 있지 않습니다.', '처음 화면에서 다시 시도해주세요.'] as const
 const unconfirmedSentences = ['요청은 보냈지만 응답을 받지 못했습니다.', '다시 주문하기 전에 주문 내역을 확인해주세요.'] as const
@@ -90,9 +89,8 @@ async function replay(intent: QueueIntent): Promise<ReplayOutcome> {
 }
 
 function waitEstimate(rank: number): string {
-  if (rank <= NEAR_FRONT_RANK) return '10초 이내'
-  if (rank < 60) return `약 ${rank}초`
-  return `약 ${Math.ceil(rank / 60)}분`
+  if (rank <= NEAR_FRONT_RANK) return '곧 차례가 됩니다'
+  return `약 ${Math.ceil(rank / 60)}분 남음`
 }
 
 interface QueueClientProps {
@@ -104,7 +102,7 @@ interface QueueClientProps {
 export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps) {
   const router = useRouter()
   const [view, setView] = useState<QueueView>(() => getQueuedIntent() || nextHref ? { kind: 'checking' } : { kind: 'missing-intent' })
-  const [countdown, setCountdown] = useState(0)
+  const [leaving, setLeaving] = useState(false)
   const [initialRank, setInitialRank] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const cancelledRef = useRef(false)
@@ -114,8 +112,7 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
 
   const wait = useCallback((rank: number, seconds: number) => {
     setInitialRank((current) => current ?? rank)
-    setView({ kind: 'waiting', rank, retryAfterSeconds: seconds })
-    setCountdown(seconds)
+    setView({ kind: 'waiting', rank })
     timerRef.current = setTimeout(() => { void pollRef.current() }, seconds * 1000)
   }, [])
 
@@ -181,13 +178,7 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
     }
   }, [nextHref, poll])
 
-  const waitingRank = view.kind === 'waiting' ? view.rank : 0
-
-  useEffect(() => {
-    if (view.kind !== 'waiting') return
-    const ticker = setInterval(() => setCountdown((value) => (value > 0 ? value - 1 : 0)), 1000)
-    return () => clearInterval(ticker)
-  }, [view.kind, waitingRank])
+  const holdsRequest = view.kind === 'waiting' && getQueuedIntent() !== null
 
   function retryQueue() {
     setInitialRank(null)
@@ -202,31 +193,34 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
   }
 
   if (view.kind === 'waiting') {
+    const ahead = view.rank - 1
     const startRank = initialRank ?? view.rank
-    const progress = startRank > 0 ? Math.min(0.98, Math.max(0, (startRank - view.rank) / startRank)) : 0
-    const nearFront = view.rank <= NEAR_FRONT_RANK
+    const progress = Math.min(0.98, Math.max(0.02, (startRank - view.rank) / startRank))
 
     return (
-      <section aria-live="polite" className="queue-page">
-        <p className="eyebrow">DROP 04 · 접속 대기</p>
-        <div className="queue-dial" aria-label={`대기 순번 ${view.rank}번`}>
-          <svg aria-hidden="true" viewBox="0 0 120 120">
-            <circle className="track" cx="60" cy="60" r="54" />
-            <circle className="bar" cx="60" cy="60" r="54" strokeDasharray={DIAL_CIRCUMFERENCE} strokeDashoffset={DIAL_CIRCUMFERENCE * (1 - progress)} />
-          </svg>
-          <b>{view.rank}<small>내 순번</small></b>
+      <section className="queue-page is-waiting">
+        <h1>{view.rank <= NEAR_FRONT_RANK ? '거의 다 왔습니다' : '순서를 기다리고 있습니다'}</h1>
+        <p>{nextHref && !holdsRequest ? '차례가 되면 보려던 화면을 엽니다.' : '차례가 되면 주문을 자동으로 이어서 처리합니다.'}</p>
+        <div aria-atomic="true" aria-live="polite" className="queue-ahead">
+          <span>내 앞에</span>
+          <strong><b>{ahead.toLocaleString('ko-KR')}</b>명</strong>
         </div>
-        <h1>{nearFront ? '거의 다 왔습니다' : '접속을 기다리고 있습니다'}</h1>
-        <p><Sentences sentences={nearFront ? nearSentences : waitSentences} /></p>
-        <div className="queue-meta">
-          <span className="queue-chip">앞에 <b>{view.rank - 1}</b>명</span>
-          <span className="queue-chip">예상 <b>{waitEstimate(view.rank)}</b></span>
-          <span aria-live="off" className="queue-chip"><b>{countdown}</b>초 후 재확인</span>
+        <div aria-label="대기 진행률" aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(progress * 100)} className="queue-bar" role="progressbar">
+          <i style={{ transform: `scaleX(${progress})` }} />
         </div>
-        <div className="queue-bar" aria-hidden="true"><i style={{ width: `${progress * 100}%` }} /></div>
-        {nearFront
-          ? <p className="queue-hint">차례가 되면 자동으로 이어집니다.</p>
-          : <p className="queue-hint"><Sentences sentences={waitHintSentences} /></p>}
+        <p className="queue-wait">{waitEstimate(view.rank)}</p>
+        <p className="queue-hint"><Sentences sentences={holdsRequest ? requestHintSentences : pageHintSentences} /></p>
+        <button className="button ghost full" onClick={() => setLeaving(true)} type="button">대기 그만하기</button>
+        <ConfirmDialog
+          cancelLabel="계속 기다리기"
+          confirmLabel="대기 그만하기"
+          description={holdsRequest ? '기다리던 주문이 취소됩니다. 다시 주문하려면 처음부터 진행해야 합니다.' : '보려던 화면을 열지 않고 스토어로 돌아갑니다.'}
+          destructive
+          onCancel={() => setLeaving(false)}
+          onConfirm={() => { clearQueuedIntent(); router.push(returnHref) }}
+          open={leaving}
+          title="대기를 그만할까요?"
+        />
       </section>
     )
   }
@@ -234,7 +228,6 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
   if (view.kind === 'expired' || view.kind === 'missing-intent' || view.kind === 'error') {
     return (
       <section aria-live="polite" className="queue-page">
-        <p className="eyebrow">DROP 04</p>
         <div className="result-mark is-fail" style={{ marginBottom: 20 }}><CloseIcon /></div>
         <h1>{view.kind === 'error' ? '대기열 상태를 확인하지 못했습니다' : view.kind === 'expired' ? '대기 순번이 만료되었습니다' : '이어갈 요청이 없습니다'}</h1>
         {view.kind === 'error'
@@ -265,7 +258,6 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
   if (view.kind === 'result' && !view.ok) {
     return (
       <section aria-live="polite" className="queue-page">
-        <p className="eyebrow">DROP 04</p>
         <div className="result-mark is-fail" style={{ marginBottom: 20 }}><CloseIcon /></div>
         <h1>요청을 처리하지 못했습니다</h1>
         <p role="alert">{view.message}</p>
@@ -280,7 +272,6 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
   if (view.kind === 'result') {
     return (
       <section aria-live="polite" className="queue-page">
-        <p className="eyebrow">DROP 04</p>
         <h1>요청이 완료되었습니다</h1>
         <p>{view.message}</p>
         <div className="result-actions">
@@ -293,7 +284,6 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
 
   return (
     <section aria-live="polite" className="queue-page">
-      <p className="eyebrow">DROP 04 · 접속 대기</p>
       <div className="app-spinner" style={{ margin: '0 auto 22px' }} />
       <h1>{view.kind === 'replaying' ? '주문을 처리하고 있습니다' : '순번을 확인하고 있습니다'}</h1>
       <p className="queue-hint">{view.kind === 'replaying' ? '이 화면을 닫지 말아주세요.' : '잠시만 기다려주세요.'}</p>

@@ -67,10 +67,6 @@ export function CheckIcon() {
   return <Icon><path d="M5 12.5 10 17l9-10" /></Icon>
 }
 
-export function SoldOutIcon() {
-  return <Icon><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></Icon>
-}
-
 export function CalendarIcon() {
   return <Icon><rect height="15" rx="2" width="16" x="4" y="5" /><path d="M8 3v4M16 3v4M4 10h16" /></Icon>
 }
@@ -89,4 +85,8 @@ export function GridIcon() {
 
 export function UserIcon() {
   return <Icon><circle cx="12" cy="8" r="4" /><path d="M4 20c1-4 4-5 8-5s7 1 8 5" /></Icon>
+}
+
+export function SortIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 11 14"><path d="m2 5 3.5-3.5L9 5M2 9l3.5 3.5L9 9" /></svg>
 }

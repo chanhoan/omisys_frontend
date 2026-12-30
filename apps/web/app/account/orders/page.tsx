@@ -3,13 +3,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
+import { ChipFilter } from '../../../components/chip-filter'
 import { BagIcon } from '../../../components/icons'
-import { OrderStatusFilter } from '../../../components/order-status-filter'
 import { OrderListSkeleton } from '../../../components/product-skeleton'
 import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
 import { formatStamp } from '../../../lib/format'
-import { orderBadgeClass, orderGroup, orderStateLabel } from '../../../lib/order-state'
+import { ORDER_FILTERS, orderBadgeClass, orderGroup, orderStateLabel } from '../../../lib/order-state'
 import { admitted, getOrders } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '주문 내역' }
@@ -34,7 +34,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
     <section className="account-section section">
       <p className="eyebrow">ACCOUNT</p>
       <h1>주문 내역.</h1>
-      <Suspense fallback={<OrderListSkeleton count={1} />}><OrderStatusFilter /></Suspense>
+      <Suspense fallback={<OrderListSkeleton count={1} />}><ChipFilter items={ORDER_FILTERS} label="주문 상태 필터" param="state" /></Suspense>
       {allOrders.length === 0 ? (
         <StateBlock
           action={<Link className="button dark" href="/shop">스토어 보기</Link>}
