@@ -20,14 +20,16 @@ export function ProductShowcase({ products, membershipTier }: ProductShowcasePro
   const isMember = membershipTier !== undefined
 
   return (
-    <section className="showcase" style={isMember ? { minHeight: 0, paddingTop: 44 } : undefined}>
+    <section className="showcase">
       <div className="showcase-copy">
-        <p className="eyebrow">DROP 04 · F/W 2026{isMember ? ' · 회원 선공개' : ''}</p>
         <h1><span>조용한 형태,</span><span>매일의 움직임.</span></h1>
-        <p>{isMember ? `${membershipTier} 등급은 드롭 04를 24시간 먼저 구매할 수 있습니다.` : <Sentences sentences={guestSentences} />}</p>
-        <div className="showcase-actions">
-          <Link className="button dark" href={isMember ? href : '/shop'}>{isMember ? '먼저 구매하기' : '스토어 보기'}</Link>
-          <Link className="more-link" href="/shop?sort=newest">드롭 04 살펴보기 ›</Link>
+        <div>
+          <p className="showcase-product"><span>{hero.productName}</span> <strong>{formatWon(hero.discountedPrice)}</strong></p>
+          <p className="showcase-lead">{isMember ? `${membershipTier} 등급은 드롭 04를 24시간 먼저 구매할 수 있습니다.` : <Sentences sentences={guestSentences} />}</p>
+          <div className="showcase-actions">
+            <Link className="button dark" href={isMember ? href : '/shop'}>{isMember ? '먼저 구매하기' : '스토어 보기'}</Link>
+            <Link className="more-link" href="/shop?sort=newest">드롭 04 살펴보기 ›</Link>
+          </div>
         </div>
       </div>
       <div className="showcase-stage">
