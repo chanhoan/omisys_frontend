@@ -51,7 +51,8 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
       const found = await readOrder(validOrderId as number)
       if (cancelled) return
       if (found) setOrder(found)
-      const settled = found !== null && orderGroup(found.orderState) !== 'pending'
+      const foundGroup = found ? orderGroup(found.orderState) : null
+      const settled = foundGroup !== null && foundGroup !== 'pending'
       if (settled || !returnedOk) return
       if (attempt >= MAX_ATTEMPTS) { setGaveUp(true); return }
       timer = setTimeout(() => { void check(attempt + 1) }, RETRY_MS)
@@ -62,7 +63,7 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
   }, [returnedOk, validOrderId])
 
   const group = order ? orderGroup(order.orderState) : null
-  const confirmed = order !== null && group !== 'pending' && group !== 'cancelled'
+  const confirmed = order !== null && group !== null && group !== 'pending' && group !== 'cancelled'
   const orderHref = validOrderId === null ? '/account/orders' : `/account/orders/${validOrderId}`
 
   if (returnedOk && !confirmed && group !== 'cancelled') {

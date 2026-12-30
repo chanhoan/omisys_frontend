@@ -58,7 +58,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   const membershipTier = tier?.tier ?? user.tier ?? 'SILVER'
   const openOrders = (orders?.content ?? []).filter((order) => {
     const group = orderGroup(order.orderState)
-    return group !== null && group !== 'delivered' && group !== 'cancelled'
+    return group !== null && group !== 'delivered' && group !== 'confirmed' && group !== 'cancelled'
   }).length
 
   return (
