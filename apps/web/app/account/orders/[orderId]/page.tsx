@@ -10,7 +10,7 @@ import { ReviewForm } from '../../../../components/review-form'
 import { Sentences } from '../../../../components/sentences'
 import { formatStamp } from '../../../../lib/format'
 import { orderBadgeClass, orderGroup, orderStateLabel } from '../../../../lib/order-state'
-import { getOrderDetail } from '../../../../lib/server-fetch'
+import { admitted, getOrderDetail } from '../../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '주문 상세' }
 
@@ -20,7 +20,7 @@ const refundSentences = ['환불이 완료되었습니다.', '카드사에 따�
 
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
   const { orderId } = await params
-  const order = await getOrderDetail(Number(orderId))
+  const order = await admitted(`/account/orders/${orderId}`, getOrderDetail(Number(orderId)))
   if (!order) notFound()
   const group = orderGroup(order.orderState)
   const orderLabel = order.orderNo ?? order.orderId

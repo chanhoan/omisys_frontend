@@ -8,7 +8,7 @@ import { AddToCart } from './add-to-cart'
 import { CartProvider } from './cart-provider'
 
 const push = vi.fn()
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push }) }))
 
 const SUCCESS = '장바구니에 담았습니다'
 const FAILURE = '담지 못했습니다. 잠시 후 다시 담아주세요.'

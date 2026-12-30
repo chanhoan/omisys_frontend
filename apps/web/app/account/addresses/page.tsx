@@ -5,12 +5,12 @@ import { AddressCard, AddressForm } from '../../../components/address-form'
 import { GateCard } from '../../../components/gate-card'
 import { PinIcon } from '../../../components/icons'
 import { StateBlock } from '../../../components/state-block'
-import { getAddresses, getCurrentUser } from '../../../lib/server-fetch'
+import { admitted, getAddresses, getCurrentUser } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '배송지 관리' }
 
 export default async function AddressesPage() {
-  const [addresses, user] = await Promise.all([getAddresses(), getCurrentUser()])
+  const [addresses, user] = await admitted('/account/addresses', Promise.all([getAddresses(), getCurrentUser()]))
 
   if (!user) {
     return (

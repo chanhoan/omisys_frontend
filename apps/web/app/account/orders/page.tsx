@@ -10,7 +10,7 @@ import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
 import { formatStamp } from '../../../lib/format'
 import { orderBadgeClass, orderGroup, orderStateLabel } from '../../../lib/order-state'
-import { getOrders } from '../../../lib/server-fetch'
+import { admitted, getOrders } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '주문 내역' }
 
@@ -22,7 +22,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const { state, page } = await searchParams
   const requestedPage = Number(page)
   const pageNum = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 0
-  const orderPage = await getOrders(pageNum)
+  const orderPage = await admitted('/account/orders', getOrders(pageNum))
   const allOrders = orderPage?.content ?? []
   const orders = state && state !== 'all' ? allOrders.filter((order) => orderGroup(order.orderState) === state) : allOrders
   const pageHref = (next: number) => `/account/orders?${new URLSearchParams({ ...(state ? { state } : {}), page: String(next) }).toString()}`

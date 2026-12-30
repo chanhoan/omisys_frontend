@@ -8,7 +8,7 @@ import { OrderListSkeleton } from '../../../components/product-skeleton'
 import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
 import { deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../lib/delivery-state'
-import { getMyDeliveries } from '../../../lib/server-fetch'
+import { admitted, getMyDeliveries } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '배송 조회' }
 
@@ -18,7 +18,7 @@ const emptySentences = ['주문한 상품이 출고되면 이곳에 표시됩니
 
 export default async function DeliveriesPage({ searchParams }: DeliveriesPageProps) {
   const { state } = await searchParams
-  const page = await getMyDeliveries(0)
+  const page = await admitted('/account/deliveries', getMyDeliveries(0))
   const all = page?.content ?? []
   const deliveries = state && state !== 'all' ? all.filter((delivery) => deliveryGroup(delivery.state) === state) : all
 

@@ -9,7 +9,7 @@ import { PreorderCountdown } from '../../components/preorder-countdown'
 import { Sentences } from '../../components/sentences'
 import { StateBlock } from '../../components/state-block'
 import { ToastButton } from '../../components/toast-button'
-import { getAddresses, getCurrentUser, getPreorders } from '../../lib/server-fetch'
+import { admitted, getAddresses, getCurrentUser, getPreorders } from '../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '사전예약' }
 
@@ -29,7 +29,7 @@ const STATE_LABEL = { open: '진행 중', scheduled: '오픈 예정', closed: '�
 
 export default async function PreorderPage({ searchParams }: PreorderPageProps) {
   const { gate } = await searchParams
-  const [page, addresses, user] = await Promise.all([getPreorders(0), getAddresses(), getCurrentUser()])
+  const [page, addresses, user] = await admitted('/preorder', Promise.all([getPreorders(0), getAddresses(), getCurrentUser()]))
 
   if (gate === '1' && user === null) {
     return <section className="listing-page section">

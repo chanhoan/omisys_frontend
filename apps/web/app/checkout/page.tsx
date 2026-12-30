@@ -1,16 +1,16 @@
 import type { Metadata } from 'next'
 
 import { CheckoutForm } from '../../components/checkout-form'
-import { getAddresses, getCurrentUser, getMyCoupons } from '../../lib/server-fetch'
+import { admitted, getAddresses, getCurrentUser, getMyCoupons } from '../../lib/server-fetch'
 
 export const metadata: Metadata = { title: 'Checkout' }
 
 export default async function CheckoutPage() {
-  const [addresses, coupons, user] = await Promise.all([
+  const [addresses, coupons, user] = await admitted('/checkout', Promise.all([
     getAddresses(),
     getMyCoupons(),
     getCurrentUser(),
-  ])
+  ]))
 
   return (
     <section className="checkout-page section">

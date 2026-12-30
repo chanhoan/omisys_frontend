@@ -4,6 +4,7 @@ import { queueApiResponseSchema } from '@omi/api'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 
+import { sessionFetch } from '../lib/session'
 import { FormErrorBox } from './form-error-box'
 import { rememberQueueIntent } from './queue-intent-store'
 import { useToast } from './toast'
@@ -30,7 +31,7 @@ export function PreorderButton({ preOrderId, state, addressId, authenticated }: 
     try {
       idempotencyKey.current ??= crypto.randomUUID()
       const url = `/api/preorders/${preOrderId}/order?addressId=${addressId}`
-      const response = await fetch(url, {
+      const response = await sessionFetch(url, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey.current },
       })

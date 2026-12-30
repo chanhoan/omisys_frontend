@@ -1,16 +1,17 @@
 'use client'
 
-import { queueApiResponseSchema, type Address, type Coupon } from '@omi/api'
-import { formatDate, formatWon } from '@omi/domain'
+import { apiResponseSchema, productDetailSchema, queueApiResponseSchema, type Address, type Coupon } from '@omi/api'
+import { type CartItemView, formatDate, formatWon } from '@omi/domain'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { resolveCheckoutUrl } from '../lib/checkout-url'
+import { sessionFetch } from '../lib/session'
 import { useCart } from './cart-provider'
 import { FormErrorBox } from './form-error-box'
 import { LockIcon, PinIcon } from './icons'
 import { rememberQueueIntent } from './queue-intent-store'
-import { Sentences } from './sentences'
 import { StateBlock } from './state-block'
 
 interface CheckoutFormProps {
@@ -21,7 +22,30 @@ interface CheckoutFormProps {
 
 const DELIVERY_FREE_THRESHOLD = 50_000
 const PAY_METHODS = ['토스'] as const
-const idemSentences = ['암호화된 경로로 진행됩니다.', '새로고침해도 중복 결제되지 않습니다.'] as const
+// 주문 서비스는 이 태그가 있는 상품에만 쿠폰을 받는다.
+// SOURCE: ../omisys OrderCreateService.java validateUseCoupon
+const COUPON_TAG = 'COUPON'
+
+/** 장바구니 응답에는 태그가 없어 상품 상세에서 읽는다. */
+async function acceptsCoupon(productId: string): Promise<boolean> {
+  try {
+    const response = await fetch(`/api/products/detail/${encodeURIComponent(productId)}`)
+    if (!response.ok) return false
+    const parsed = apiResponseSchema(productDetailSchema).safeParse(await response.json())
+    return parsed.success && parsed.data.data.product.tags.includes(COUPON_TAG)
+  } catch {
+    return false
+  }
+}
+
+const lineTotal = (item: CartItemView) => item.discountedPrice * item.quantity
+
+/** 서버는 쿠폰을 상품 한 줄에 한 번만 받는다. 할인은 금액이 클수록 커지므로 가장 비싼 줄을 고른다. */
+export function pickCouponLine(items: readonly CartItemView[], couponProductIds: ReadonlySet<string>): CartItemView | null {
+  return items
+    .filter((item) => couponProductIds.has(item.productId))
+    .reduce<CartItemView | null>((best, item) => (best === null || lineTotal(item) > lineTotal(best) ? item : best), null)
+}
 
 export function getCouponDiscount(coupon: Coupon, subtotal: number): number {
   if (coupon.minBuyPrice != null && subtotal < coupon.minBuyPrice) return 0
@@ -46,7 +70,7 @@ function parseCouponEndDate(value: string | number): Date | null {
 
 export function getCouponIneligibility(coupon: Coupon, subtotal: number, now = new Date()): string | null {
   if (coupon.minBuyPrice != null && subtotal < coupon.minBuyPrice) {
-    return `${formatWon(coupon.minBuyPrice)} 이상 주문 시 사용할 수 있습니다.`
+    return `${formatWon(coupon.minBuyPrice)} 이상인 상품에 사용할 수 있습니다.`
   }
 
   if (coupon.endDate != null) {
@@ -57,22 +81,6 @@ export function getCouponIneligibility(coupon: Coupon, subtotal: number, now = n
   }
 
   return null
-}
-
-// 결제 리다이렉트 주소는 게이트웨이 응답 본문에서 그대로 온다. 응답이 변조되면 임의 사이트로
-// 보내는 오픈 리다이렉트가 되므로, 같은 오리진이 아니면 https 만 허용해 스킴 주입(javascript:,
-// data:)과 평문 다운그레이드를 막는다.
-// NOTE: 외부 PG 호스트 allowlist 가 확정되면 이 함수에서 host 검사를 함께 수행해야 한다.
-export function resolveCheckoutUrl(raw: string, origin: string): string {
-  let url: URL
-  try {
-    url = new URL(raw, origin)
-  } catch {
-    throw new Error('결제 페이지 주소가 올바르지 않습니다.')
-  }
-  if (url.origin === origin) return url.toString()
-  if (url.protocol !== 'https:') throw new Error('결제 페이지 주소가 올바르지 않습니다.')
-  return url.toString()
 }
 
 export function getPointLimit(availablePoints: number, subtotalAfterCoupon: number): number {
@@ -100,17 +108,35 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const idempotencyKey = useRef<string | null>(null)
+  const [couponProductIds, setCouponProductIds] = useState<ReadonlySet<string> | null>(null)
+  const hasCoupons = coupons.length > 0
+  const productIdKey = state.items.map((item) => item.productId).join(',')
+
+  useEffect(() => {
+    if (!hasCoupons || !productIdKey) return
+    let cancelled = false
+    const ids = productIdKey.split(',')
+    void Promise.all(ids.map(acceptsCoupon)).then((accepted) => {
+      if (!cancelled) setCouponProductIds(new Set(ids.filter((_, index) => accepted[index])))
+    })
+    return () => { cancelled = true }
+  }, [hasCoupons, productIdKey])
 
   const subtotal = state.items.reduce(
     (sum, item) => sum + item.discountedPrice * item.quantity,
     0,
   )
   const selectedCoupon = coupons.find((coupon) => coupon.couponId === selectedCouponId) ?? null
-  const selectedCouponIneligibility = selectedCoupon == null
-    ? null
-    : getCouponIneligibility(selectedCoupon, subtotal)
+  const couponLine = couponProductIds ? pickCouponLine(state.items, couponProductIds) : null
+  const couponBase = couponLine ? lineTotal(couponLine) : 0
+  const couponBlock = (coupon: Coupon) => {
+    if (couponProductIds === null) return '적용할 수 있는 상품을 확인하고 있습니다.'
+    if (couponLine === null) return '쿠폰을 쓸 수 있는 상품이 없습니다.'
+    return getCouponIneligibility(coupon, couponBase)
+  }
+  const selectedCouponIneligibility = selectedCoupon == null ? null : couponBlock(selectedCoupon)
   const couponDiscount = selectedCoupon != null && selectedCouponIneligibility == null
-    ? getCouponDiscount(selectedCoupon, subtotal)
+    ? getCouponDiscount(selectedCoupon, couponBase)
     : 0
   const pointLimit = getPointLimit(availablePoints, subtotal - couponDiscount)
   const requestedPoints = Number.parseInt(pointInput.replaceAll(',', ''), 10)
@@ -141,13 +167,13 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
         orderProductInfos: state.items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
-          userCouponId: selectedCoupon?.couponId ?? null,
+          userCouponId: item.productId === couponLine?.productId ? selectedCoupon?.couponId ?? null : null,
         })),
         pointPrice,
         addressId,
       }
       const body = JSON.stringify(order)
-      const res = await fetch('/api/orders', {
+      const res = await sessionFetch('/api/orders', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -248,8 +274,8 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
           <h2>쿠폰</h2>
           <div className="coupon-select">
             {coupons.map((coupon) => {
-              const ineligibility = getCouponIneligibility(coupon, subtotal)
-              const discount = ineligibility == null ? getCouponDiscount(coupon, subtotal) : 0
+              const ineligibility = couponBlock(coupon)
+              const discount = ineligibility == null ? getCouponDiscount(coupon, couponBase) : 0
               return (
                 <label className={ineligibility ? 'coupon-option is-disabled' : 'coupon-option'} key={coupon.couponId}>
                   <input
@@ -277,6 +303,7 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
               <span className="coupon-option-body"><strong>사용하지 않음</strong><span>쿠폰을 다음 주문에 사용합니다</span></span>
             </label>
           </div>
+          {hasCoupons && couponLine ? <p className="app-note" style={{ marginTop: 12 }}>쿠폰은 한 상품에만 적용됩니다. 적용 상품: {couponLine.name}</p> : null}
         </section>
 
         <section className="checkout-section">
@@ -320,7 +347,7 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
         <button className="button dark full" disabled={pending || !hasAddress} style={{ marginTop: 16 }} type="submit">
           {pending ? '주문 처리 중…' : !hasAddress ? '배송지를 선택해주세요' : `${formatWon(total)} 결제하기`}
         </button>
-        <p className="idem-note"><LockIcon /><span><Sentences sentences={idemSentences} /></span></p>
+        <p className="idem-note"><LockIcon /><span>암호화된 경로로 진행됩니다.</span></p>
       </aside>
     </form>
   )

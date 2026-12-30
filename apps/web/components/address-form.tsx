@@ -4,6 +4,7 @@ import type { Address, AddressWrite } from '@omi/api'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useRef, useState } from 'react'
 
+import { sessionMutate } from '../lib/session'
 import { AddressSearchDialog } from './address-search-dialog'
 import { ConfirmDialog } from './confirm-dialog'
 import { FormErrorBox } from './form-error-box'
@@ -84,7 +85,7 @@ export function AddressForm({ address, onCancel, onSaved }: AddressFormProps) {
       isDefault: (form.elements.namedItem('isDefault') as HTMLInputElement).checked,
     }
     try {
-      const res = await fetch(isEdit ? `/api/address/${address.id}` : '/api/address', {
+      const res = await sessionMutate(isEdit ? `/api/address/${address.id}` : '/api/address', {
         method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -148,7 +149,7 @@ export function AddressCard({ address }: { address: Address }) {
   async function patchDefault() {
     setPending(true)
     try {
-      const res = await fetch(`/api/address/${address.id}`, {
+      const res = await sessionMutate(`/api/address/${address.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -172,7 +173,7 @@ export function AddressCard({ address }: { address: Address }) {
   async function handleDelete() {
     setPending(true)
     try {
-      const res = await fetch(`/api/address/${address.id}`, { method: 'DELETE' })
+      const res = await sessionMutate(`/api/address/${address.id}`, { method: 'DELETE' })
       if (!res.ok) throw new Error('배송지를 삭제하지 못했습니다.')
       show('배송지를 삭제했습니다.')
       setConfirming(false)

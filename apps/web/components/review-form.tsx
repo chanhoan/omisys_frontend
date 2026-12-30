@@ -5,6 +5,7 @@ import { formatDate } from '@omi/domain'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
+import { sessionMutate } from '../lib/session'
 import { FormErrorBox } from './form-error-box'
 import { useToast } from './toast'
 
@@ -37,8 +38,8 @@ export function ReviewForm(props: ReviewFormProps) {
     setError(null)
     try {
       const response = props.review
-        ? await fetch(`/api/reviews/${props.review.reviewId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed.data) })
-        : await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: props.productId, orderId: props.orderId, ...parsed.data }) })
+        ? await sessionMutate(`/api/reviews/${props.review.reviewId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed.data) })
+        : await sessionMutate('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: props.productId, orderId: props.orderId, ...parsed.data }) })
       const payload = await response.json() as { message?: string }
       if (!response.ok) throw new Error(payload.message ?? failureMessage)
       show(editing ? '리뷰를 수정했습니다.' : '리뷰를 등록했습니다.')

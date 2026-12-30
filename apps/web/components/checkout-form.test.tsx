@@ -1,9 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { catalogProducts } from '@omi/domain'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CheckoutForm, getCouponDiscount, getCouponIneligibility, getPointLimit, resolveCheckoutUrl } from './checkout-form'
+import { resolveCheckoutUrl } from '../lib/checkout-url'
+import { CheckoutForm, getCouponDiscount, getCouponIneligibility, getPointLimit, pickCouponLine } from './checkout-form'
 import { clearQueuedIntent, getQueuedIntent } from './queue-intent-store'
 
 const clear = vi.fn(async () => {})
@@ -29,6 +31,20 @@ const PERCENT_COUPON = {
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
+
+const detail = (productId: string, tags: string[]) => response({
+  statusName: 'OK', message: null, data: { product: { ...catalogProducts[0], productId, tags }, reviews: null },
+})
+
+/** 상품 상세는 쿠폰 태그를 붙여 답하고, 주문은 `order` 로 답한다. */
+function stubFetch(order: () => Response, tagsOf: (productId: string) => string[] = () => ['COUPON']) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const productId = url.split('/api/products/detail/')[1]
+    return productId ? detail(productId, tagsOf(productId)) : order()
+  }))
+}
+
+const orderCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/orders') as [string, RequestInit][]
 
 describe('CheckoutForm', () => {
   beforeEach(() => {
@@ -67,14 +83,16 @@ describe('CheckoutForm', () => {
   })
 
   it('sends only eligible selected coupon and bounded points in the order payload', async () => {
+    stubFetch(() => response({ statusName: 'OK', message: null, data: { orderId: 9 } }))
     render(<CheckoutForm addresses={[ADDRESS]} availablePoints={4_000} coupons={[PERCENT_COUPON]} />)
 
+    await waitFor(() => expect(screen.getByRole('radio', { name: /10% coupon/i })).toBeEnabled())
     fireEvent.click(screen.getByRole('radio', { name: /10% coupon/i }))
     fireEvent.change(screen.getByRole('textbox', { name: '사용할 포인트' }), { target: { value: '9000' } })
     fireEvent.click(screen.getByRole('button', { name: /결제하기/ }))
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
-    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+    await waitFor(() => expect(orderCalls()).toHaveLength(1))
+    const [, init] = orderCalls()[0]
     expect(JSON.parse(String(init.body))).toMatchObject({
       pointPrice: 4_000,
       addressId: 1,
@@ -82,6 +100,35 @@ describe('CheckoutForm', () => {
     })
     expect(init.headers).toMatchObject({ 'Idempotency-Key': 'request-key' })
     await waitFor(() => expect(clear).toHaveBeenCalledOnce())
+  })
+
+  it('applies one coupon to the most expensive product that accepts coupons, priced on that line', async () => {
+    const items = cartState.items
+    const line = (productId: string, discountedPrice: number, quantity: number) => ({ productId, name: productId, discountedPrice, quantity })
+    const plain = '11111111-1111-4111-8111-111111111111'
+    const cheap = '22222222-2222-4222-8222-222222222222'
+    const best = '33333333-3333-4333-8333-333333333333'
+    cartState.items = [line(plain, 500_000, 1), line(cheap, 50_000, 1), line(best, 30_000, 2)]
+    stubFetch(() => response({ statusName: 'OK', message: null, data: { orderId: 9 } }), (id) => (id === plain ? [] : ['COUPON']))
+    render(<CheckoutForm addresses={[ADDRESS]} availablePoints={0} coupons={[{ ...PERCENT_COUPON, minBuyPrice: 60_000 }]} />)
+
+    await waitFor(() => expect(screen.getByRole('radio', { name: /10% coupon/i })).toBeEnabled())
+    fireEvent.click(screen.getByRole('radio', { name: /10% coupon/i }))
+    fireEvent.click(screen.getByRole('button', { name: '₩604,000 결제하기' }))
+
+    await waitFor(() => expect(orderCalls()).toHaveLength(1))
+    const body = JSON.parse(String(orderCalls()[0][1].body)) as { orderProductInfos: { userCouponId: number | null }[] }
+    expect(body.orderProductInfos.map((info) => info.userCouponId)).toEqual([null, null, 5])
+    cartState.items = items
+  })
+
+  it('disables coupons when no product accepts them', async () => {
+    stubFetch(() => response({}), () => [])
+    render(<CheckoutForm addresses={[ADDRESS]} availablePoints={0} coupons={[PERCENT_COUPON]} />)
+
+    expect(await screen.findByText('쿠폰을 쓸 수 있는 상품이 없습니다.')).toBeVisible()
+    expect(screen.getByRole('radio', { name: /10% coupon/i })).toBeDisabled()
+    expect(pickCouponLine([], new Set())).toBeNull()
   })
 
   it('keeps the cart and idempotency key when an order request fails, so the shopper can retry', async () => {
@@ -162,9 +209,11 @@ describe('CheckoutForm', () => {
     cartState.items = items
   })
 
-  it('lets a shopper return to no coupon and apply all usable points', () => {
+  it('lets a shopper return to no coupon and apply all usable points', async () => {
+    stubFetch(() => response({}))
     render(<CheckoutForm addresses={[ADDRESS]} availablePoints={2_000} coupons={[PERCENT_COUPON]} />)
 
+    await waitFor(() => expect(screen.getByRole('radio', { name: /10% coupon/i })).toBeEnabled())
     fireEvent.click(screen.getByRole('radio', { name: /10% coupon/i }))
     fireEvent.click(screen.getByRole('radio', { name: /사용하지 않음/ }))
     fireEvent.click(screen.getByRole('button', { name: '전액 사용' }))

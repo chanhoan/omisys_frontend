@@ -1,13 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/link', () => ({ default: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }))
-vi.mock('./toast', () => ({ useToast: () => ({ show: vi.fn() }) }))
+const router = { replace: vi.fn() }
+vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
 import { QueueClient } from './queue-client'
-import { clearQueuedIntent, rememberQueueIntent } from './queue-intent-store'
+import { clearQueuedIntent, getQueuedIntent, rememberQueueIntent } from './queue-intent-store'
 
 function queueResponse(status: 202 | 200 | 410, data: object, retryAfter?: string) {
   return new Response(JSON.stringify({ statusName: status === 202 ? 'ACCEPTED' : 'OK', message: null, data }), {
@@ -18,15 +19,14 @@ function queueResponse(status: 202 | 200 | 410, data: object, retryAfter?: strin
 
 async function flushQueueRequest() {
   await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-    await Promise.resolve()
+    for (let tick = 0; tick < 12; tick += 1) await Promise.resolve()
   })
 }
 
 describe('QueueClient', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    router.replace.mockClear()
     clearQueuedIntent()
     rememberQueueIntent({
       method: 'POST',
@@ -102,9 +102,70 @@ describe('QueueClient', () => {
     render(<QueueClient />)
     await flushQueueRequest()
 
-    expect(screen.getByText('준비된 수량이 모두 소진되었습니다')).toBeVisible()
+    expect(screen.getByText('요청을 처리하지 못했습니다')).toBeVisible()
     expect(screen.getByText('요청을 완료하지 못했습니다.')).toBeVisible()
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('moves on to payment when the replayed order returns a checkout URL', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(queueResponse(200, { state: 'READY', rank: null, retryAfterSeconds: null }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ statusName: 'CREATED', message: null, data: { orderId: 1, checkoutUrl: '#toss' } }), { status: 201 })))
+
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    expect(window.location.hash).toBe('#toss')
+    expect(screen.queryByText('요청이 완료되었습니다')).not.toBeInTheDocument()
+    window.location.hash = ''
+  })
+
+  it('keeps waiting with the same request when the replay is queued again', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(queueResponse(200, { state: 'READY', rank: null, retryAfterSeconds: null }))
+      .mockResolvedValueOnce(queueResponse(202, { state: 'WAITING', rank: 4, retryAfterSeconds: 30 })))
+
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    expect(screen.getByText('거의 다 왔습니다')).toBeVisible()
+    expect(getQueuedIntent()).toMatchObject({ url: '/api/orders', idempotencyKey: 'order-key' })
+  })
+
+  it('does not resend an order whose response was lost', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(queueResponse(200, { state: 'READY', rank: null, retryAfterSeconds: null }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch')))
+
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    expect(screen.getByText('주문 결과를 확인하지 못했습니다')).toBeVisible()
+    expect(getQueuedIntent()).toBeNull()
+  })
+
+  it('takes a new place in line by resending the request after expiry', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(queueResponse(410, { state: 'EXPIRED', rank: null, retryAfterSeconds: null }))
+      .mockResolvedValueOnce(queueResponse(202, { state: 'WAITING', rank: 40, retryAfterSeconds: 30 })))
+
+    render(<QueueClient />)
+    await flushQueueRequest()
+    fireEvent.click(screen.getByRole('button', { name: '다시 대기하기' }))
+    await flushQueueRequest()
+
+    expect(fetch).toHaveBeenLastCalledWith('/api/orders', expect.objectContaining({ method: 'POST' }))
+    expect(screen.getByText(/앞에/)).toHaveTextContent('앞에 39명')
+  })
+
+  it('opens the page the shopper was waiting for', async () => {
+    clearQueuedIntent()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(queueResponse(200, { state: 'READY', rank: null, retryAfterSeconds: null })))
+
+    render(<QueueClient nextHref="/account/orders" />)
+    await flushQueueRequest()
+
+    expect(router.replace).toHaveBeenCalledWith('/account/orders')
   })
 
   it('uses the payload cadence when Retry-After is absent or shorter', async () => {
@@ -150,7 +211,8 @@ describe('QueueClient', () => {
 
     render(<QueueClient returnHref="/shop" />)
 
-    expect(screen.getByText('대기 순번이 만료되었습니다')).toBeVisible()
+    expect(screen.getByText('이어갈 요청이 없습니다')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '다시 대기하기' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '스토어로' })).toHaveAttribute('href', '/shop')
     expect(fetch).not.toHaveBeenCalled()
   })
