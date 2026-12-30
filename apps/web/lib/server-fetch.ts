@@ -9,6 +9,7 @@ import {
   couponPageSchema,
   deliveryDetailSchema,
   deliveryPageSchema,
+  eventCouponSchema,
   eventPageSchema,
   eventSchema,
   orderDetailSchema,
@@ -28,6 +29,7 @@ import {
   type CouponPage,
   type DeliveryDetail,
   type DeliveryPage,
+  type EventCoupon,
   type EventItem,
   type EventPage,
   type OrderDetail,
@@ -44,6 +46,7 @@ import {
   type UserTier,
 } from '@omi/api'
 
+import { MY_COUPONS_PATH } from './coupon'
 import { backendSort } from './product-sort'
 
 function gateway(): string {
@@ -195,7 +198,18 @@ export async function getPreorder(preOrderId: number): Promise<Preorder | null> 
 }
 
 export async function getMyCoupons(page = 0): Promise<CouponPage | null> {
-  return serverGet(`/api/coupons/me?page=${page}&size=20`, couponPageSchema, { auth: true })
+  // 정렬하지 않으면 오래된 순이라 방금 받은 쿠폰이 첫 화면에 없을 수 있다.
+  return serverGet(`/api/coupons/me?page=${page}&size=20&sort=id,desc`, couponPageSchema, { auth: true })
+}
+
+export async function getOwnedCouponIds(): Promise<number[] | null> {
+  const page = await serverGet(MY_COUPONS_PATH, couponPageSchema, { auth: true })
+  return page?.content.map((coupon) => coupon.couponId) ?? null
+}
+
+/** 남은 수량이 계속 바뀌므로 캐시하지 않는다. */
+export async function getEventCoupons(eventId: number): Promise<EventCoupon[] | null> {
+  return serverGet(`/api/events/${eventId}/coupons`, z.array(eventCouponSchema))
 }
 
 export async function getMyPoints(page = 0): Promise<PointPage | null> {

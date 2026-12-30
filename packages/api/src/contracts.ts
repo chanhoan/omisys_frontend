@@ -346,6 +346,14 @@ export type Coupon = z.infer<typeof couponSchema>
 export const couponPageSchema = springPage(couponSchema)
 export type CouponPage = z.infer<typeof couponPageSchema>
 
+// GET /api/events/{eventId}/coupons. 비로그인 공개이고, 받기 전에 남은 수량을 보여주는 용도다.
+export const eventCouponSchema = couponSchema.pick({
+  couponId: true, name: true, discountType: true, discountValue: true,
+  minBuyPrice: true, maxDiscountPrice: true, startDate: true, endDate: true,
+}).extend({ remainingQuantity: z.number().int() })
+
+export type EventCoupon = z.infer<typeof eventCouponSchema>
+
 export const pointSchema = z.object({
   pointHistoryId: z.number().int(),
   userId: z.number().int().optional(),

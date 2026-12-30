@@ -541,10 +541,13 @@ body:has(.sort-sheet[open]){overflow:hidden}
   border-left:3px solid var(--accent)}
 .coupon-card strong{font-size:15px;font-weight:600}
 .coupon-card>span{font-size:19px;font-weight:700;letter-spacing:-.03em;color:var(--accent);font-variant-numeric:tabular-nums}
-.coupon-min{color:var(--text-muted);font-size:12px;font-variant-numeric:tabular-nums}
-.coupon-expiry{font-size:11.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.coupon-card>.coupon-min{font-weight:400;letter-spacing:0;color:var(--text-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.coupon-card>.coupon-expiry{font-weight:400;letter-spacing:0;font-size:11.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.coupon-list.event-coupons{grid-template-columns:minmax(0,1fr);margin:0 0 24px}
+.claim-coupon{display:grid;gap:9px;justify-items:start;margin-top:8px}
+.claim-coupon p{margin:0;font-size:12.5px;color:var(--text-muted)}
 .coupon-card.is-expiring{border-left-color:var(--warning)}
-.coupon-card.is-expiring .coupon-expiry{color:var(--warning);font-weight:600}
+.coupon-card.is-expiring>.coupon-expiry{color:var(--warning);font-weight:600}
 .point-list{display:grid;margin-top:20px;padding:0;list-style:none;border-top:1px solid var(--border-soft)}
 .point-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 2px;
   border-bottom:1px solid var(--border-soft);font-size:13.5px}
