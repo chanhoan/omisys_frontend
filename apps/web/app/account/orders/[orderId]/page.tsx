@@ -9,22 +9,19 @@ import { OrderActions } from '../../../../components/order-actions'
 import { ReviewForm } from '../../../../components/review-form'
 import { Sentences } from '../../../../components/sentences'
 import { formatStamp } from '../../../../lib/format'
-import { orderBadgeClass, orderGroup, orderStateLabel } from '../../../../lib/order-state'
+import { orderBadgeClass, orderGroup, orderNotice, orderStateLabel } from '../../../../lib/order-state'
 import { admitted, getOrderDetail } from '../../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '주문 상세' }
 
 interface OrderDetailPageProps { params: Promise<{ orderId: string }> }
 
-// 결제 전에 자동 취소된 주문도 있어 환불이 끝났다고 단정하지 않는다.
-const cancelledSentences = ['취소된 주문입니다.', '결제한 금액이 있다면 카드사에 따라 환불까지 3~5 영업일이 걸릴 수 있습니다.'] as const
-const pendingSentences = ['아직 결제하지 않은 주문입니다.', '주문 후 30분 안에 결제하지 않으면 자동으로 취소됩니다.'] as const
-
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
   const { orderId } = await params
   const order = await admitted(`/account/orders/${orderId}`, getOrderDetail(Number(orderId)))
   if (!order) notFound()
   const group = orderGroup(order.orderState)
+  const notice = orderNotice(order.orderState, order.payment?.state)
   const orderLabel = order.orderNo ?? order.orderId
 
   return (
@@ -36,11 +33,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         <span className="muted" style={{ fontSize: 13.5 }}>{formatStamp(order.orderDate)} {group === 'pending' ? '주문' : '결제'}</span>
       </div>
 
-      {group === 'pending' ? (
-        <Banner icon={<AlertIcon />} tone="warn"><Sentences sentences={pendingSentences} /></Banner>
-      ) : null}
-      {group === 'cancelled' ? (
-        <Banner icon={<InfoIcon />} tone="info"><Sentences sentences={cancelledSentences} /></Banner>
+      {notice ? (
+        <Banner icon={group === 'pending' ? <AlertIcon /> : <InfoIcon />} tone={group === 'pending' ? 'warn' : 'info'}><Sentences sentences={notice} /></Banner>
       ) : null}
 
       <div className="order-detail-items">

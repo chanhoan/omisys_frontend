@@ -453,6 +453,8 @@ export const orderDetailSchema = z.object({
   zipcode: z.string().nullable().optional(),
   shippingAddress: z.string().nullable().optional(),
   orderDate: z.string().nullable().optional(),
+  // PaymentState: PAYMENT, PENDING, FAILED, CANCEL, REFUND_PENDING, REFUND. FAILED 는 돈이 나가지 않고 닫힌 결제다.
+  payment: z.object({ state: z.string().nullable().optional() }).nullable().optional(),
 })
 
 export type OrderDetail = z.infer<typeof orderDetailSchema>

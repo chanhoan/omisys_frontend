@@ -1,7 +1,7 @@
 import { orderDetailSchema, orderSchema } from '@omi/api'
 import { describe, expect, it } from 'vitest'
 
-import { orderGroup, orderStateLabel } from './order-state'
+import { orderGroup, orderNotice, orderStateLabel } from './order-state'
 
 // 백엔드 OrderState.java 의 이름과 설명. 응답에는 설명이 실린다.
 const WIRE = [
@@ -22,6 +22,15 @@ describe('order state on the wire', () => {
     expect(list.orderState).toBe(code)
     expect(detail.orderState).toBe(code)
     expect(orderGroup(code)).toBe(group)
+  })
+
+  it('tells a failed payment apart when guiding the shopper', () => {
+    const failed = orderDetailSchema.parse({ orderId: 1, orderState: '결제 대기중', payment: { state: 'FAILED', amount: 100 } })
+    expect(orderNotice(failed.orderState, failed.payment?.state)?.[0]).toBe('지난 결제가 완료되지 않았습니다. 다시 결제해주세요.')
+    expect(orderNotice('PENDING_PAYMENT', 'PENDING')?.[0]).toBe('아직 결제하지 않은 주문입니다.')
+    expect(orderNotice('CANCELED', 'FAILED')?.[1]).toContain('환불할 금액이 없습니다')
+    expect(orderNotice('CANCELED', null)?.[1]).toContain('3~5 영업일')
+    expect(orderNotice('SHIPPING', 'PAYMENT')).toBeNull()
   })
 
   it('keeps codes and unknown values as they are', () => {
