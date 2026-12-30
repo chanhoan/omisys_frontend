@@ -22,7 +22,7 @@ export async function SiteHeader() {
         {nav.map(([label, href]) => <Link href={href} key={label}>{label}</Link>)}
       </nav>
       <nav className="utility-nav" aria-label="사용자 메뉴">
-        <Link className="header-icon-link" href="/search" aria-label="검색"><HeaderSearchIcon /></Link>
+        <Link className="header-icon-link header-search" href="/search" aria-label="검색"><HeaderSearchIcon /></Link>
         <CartLink />
         {user ? (
           <span className="header-user">
@@ -30,7 +30,7 @@ export async function SiteHeader() {
             <LogoutButton />
           </span>
         ) : (
-          <Link href="/login">로그인</Link>
+          <Link className="header-login" href="/login">로그인</Link>
         )}
       </nav>
     </header>

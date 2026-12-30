@@ -8,13 +8,24 @@ interface CartContextValue {
   state: CartState
   itemCount: number
   subtotal: number
-  add: (product: Product) => Promise<void>
-  setQuantity: (productId: string, quantity: number) => Promise<void>
-  remove: (productId: string) => Promise<void>
+  add: (product: Product) => Promise<boolean>
+  setQuantity: (productId: string, quantity: number) => Promise<boolean>
+  remove: (productId: string) => Promise<boolean>
+  restore: (item: CartItemView, index: number) => Promise<boolean>
   clear: () => Promise<void>
 }
 
 const CartContext = createContext<CartContextValue | undefined>(undefined)
+
+// 게이트웨이는 부하가 걸리면 저장 없이 202(대기열)를 돌려준다. 401은 비로그인이라 세션 안 장바구니만 쓴다.
+async function send(url: string, init: RequestInit): Promise<boolean> {
+  try {
+    const response = await fetch(url, init)
+    return response.status === 401 || (response.ok && response.status !== 202)
+  } catch {
+    return false
+  }
+}
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, undefined, createEmptyCart)
@@ -40,36 +51,50 @@ export function CartProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [])
 
+  // 낙관적 변경이 거절되면 해당 상품만 이전 수량과 위치로 되돌린다.
+  async function sendOrRestore(productId: string, url: string, init: RequestInit): Promise<boolean> {
+    const index = state.items.findIndex((item) => item.productId === productId)
+    const item = state.items[index]
+    const applied = await send(url, init)
+    if (!applied && item) dispatch({ type: 'restore', item, index })
+    return applied
+  }
+
   const value: CartContextValue = {
     state,
     ...summary,
     add: async (product) => {
-      dispatch({ type: 'add', product })
-      await fetch('/api/carts/products', {
+      const applied = await send('/api/carts/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId: product.productId, quantity: 1 }),
-      }).catch(() => {})
+      })
+      if (applied) dispatch({ type: 'add', product })
+      return applied
     },
-    setQuantity: async (productId, quantity) => {
+    setQuantity: (productId, quantity) => {
       dispatch({ type: 'setQuantity', productId, quantity })
-      if (quantity <= 0) {
-        await fetch(`/api/carts/products/${encodeURIComponent(productId)}`, {
-          method: 'DELETE',
-        }).catch(() => {})
-      } else {
-        await fetch('/api/carts/products', {
+      return quantity <= 0
+        ? sendOrRestore(productId, `/api/carts/products/${encodeURIComponent(productId)}`, { method: 'DELETE' })
+        : sendOrRestore(productId, '/api/carts/products', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ productId, quantity }),
-        }).catch(() => {})
-      }
+        })
     },
-    remove: async (productId) => {
+    remove: (productId) => {
       dispatch({ type: 'remove', productId })
-      await fetch(`/api/carts/products/${encodeURIComponent(productId)}`, {
-        method: 'DELETE',
-      }).catch(() => {})
+      return sendOrRestore(productId, `/api/carts/products/${encodeURIComponent(productId)}`, { method: 'DELETE' })
+    },
+    // POST 는 수량을 누적한다. 삭제된 상품에 이전 수량을 그대로 보내면 원래대로 돌아온다.
+    restore: async (item, index) => {
+      const applied = await send('/api/carts/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId: item.productId, quantity: item.quantity }),
+      })
+      if (applied) dispatch({ type: 'restore', item, index })
+      return applied
     },
     clear: async () => {
       dispatch({ type: 'clear' })

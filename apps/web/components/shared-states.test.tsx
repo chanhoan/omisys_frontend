@@ -67,6 +67,47 @@ describe('ConfirmDialog', () => {
     return { onCancel, onConfirm }
   }
 
+  it('renders the dialog outside its parent container', () => {
+    const { container } = render(
+      <ConfirmDialog cancelLabel="취소" confirmLabel="삭제" description="설명" onCancel={vi.fn()} onConfirm={vi.fn()} open title="삭제할까요?" />,
+    )
+
+    expect(container).not.toContainElement(screen.getByRole('dialog'))
+    expect(document.body).toContainElement(screen.getByRole('dialog'))
+  })
+
+  it('closes a non-destructive dialog on scrim click, but not on clicks inside', () => {
+    const { onCancel } = renderDialog()
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onCancel).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement)
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '삭제' })).toHaveClass('dark')
+  })
+
+  it.each([{ destructive: true }, { pending: true }])('ignores scrim clicks when %o', (props) => {
+    const { onCancel } = renderDialog(props)
+    fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement)
+
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('puts confirm first in the mobile sheet while keeping initial focus and the trap', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    renderDialog()
+    const cancelButton = screen.getByRole('button', { name: '취소' })
+    const confirmButton = screen.getByRole('button', { name: '삭제' })
+
+    expect(confirmButton.compareDocumentPosition(cancelButton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(cancelButton).toHaveFocus()
+    fireEvent.keyDown(cancelButton, { key: 'Tab' })
+    expect(confirmButton).toHaveFocus()
+    fireEvent.keyDown(confirmButton, { key: 'Tab', shiftKey: true })
+    expect(cancelButton).toHaveFocus()
+    vi.unstubAllGlobals()
+  })
+
   it('focuses the safe action, handles escape, and restores focus', () => {
     const { onCancel } = renderDialog()
     const cancelButton = screen.getByRole('button', { name: '취소' })

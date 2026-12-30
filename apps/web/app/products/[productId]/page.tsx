@@ -62,7 +62,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
   return <>
     <RecordProductView productId={product.productId} />
     <div className="pdp">
-      <div className="pdp-gallery">
+      <div aria-label={`${product.productName} 사진 ${galleryImages.length}장`} className="pdp-gallery" role="group" tabIndex={0}>
         {galleryImages.map((src, index) => (
           <div className="pdp-image" key={src}>
             <Image alt={`${product.productName} ${index === 0 ? '정면' : '디테일'}`} fill priority={index === 0} sizes="(max-width: 900px) 100vw, 60vw" src={src} />

@@ -78,3 +78,15 @@ export function CalendarIcon() {
 export function TruckIcon() {
   return <Icon><rect height="9" width="12" x="2.5" y="7" /><path d="M14.5 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="1.6" /><circle cx="17" cy="18" r="1.6" /></Icon>
 }
+
+export function HomeIcon() {
+  return <Icon><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" /></Icon>
+}
+
+export function GridIcon() {
+  return <Icon><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></Icon>
+}
+
+export function UserIcon() {
+  return <Icon><circle cx="12" cy="8" r="4" /><path d="M4 20c1-4 4-5 8-5s7 1 8 5" /></Icon>
+}
