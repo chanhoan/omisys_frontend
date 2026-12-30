@@ -454,7 +454,7 @@ h1,h2,h3{word-break:keep-all}
 .status-badge{display:inline-block;padding:.28em .8em;border-radius:var(--radius-pill);font-size:11.5px;font-weight:600;
   letter-spacing:.02em;background:var(--surface-muted);color:var(--text)}
 .status-badge.status-pending,.status-badge.status-waiting,.status-badge.status-ready{background:var(--warning-soft);color:var(--warning)}
-.status-badge.status-paid,.status-badge.status-delivered,.status-badge.status-completed{background:var(--success-soft);color:var(--success)}
+.status-badge.status-paid,.status-badge.status-delivered,.status-badge.status-confirmed,.status-badge.status-completed{background:var(--success-soft);color:var(--success)}
 .status-badge.status-shipping,.status-badge.status-in_transit{background:var(--accent-soft);color:var(--accent-strong)}
 .status-badge.status-cancelled,.status-badge.status-failed,.status-badge.status-refunded{background:var(--danger-soft);color:var(--danger)}
 .order-detail-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:26px}

@@ -213,9 +213,23 @@ export const orderItemSchema = z.object({
   purchasePrice: z.coerce.number().nonnegative().default(0),
 })
 
+// 주문 응답의 orderState 는 enum 이름이 아니라 한글 설명이다(`order.getState().getDescription()`).
+// 화면은 이름으로 분기하므로 경계에서 되돌린다. SOURCE: ../omisys OrderState.java, OrderResponse.java
+const ORDER_STATE_BY_DESCRIPTION: Readonly<Record<string, string>> = {
+  '결제 대기중': 'PENDING_PAYMENT',
+  '주문 완료': 'COMPLETED',
+  '배송 준비중': 'READY_FOR_SHIPMENT',
+  배송중: 'SHIPPING',
+  '배송 완료': 'DELIVERED',
+  '구매 확정': 'PURCHASE_CONFIRMED',
+  '주문 취소': 'CANCELED',
+}
+
+export const orderStateSchema = z.string().transform((state) => ORDER_STATE_BY_DESCRIPTION[state] ?? state)
+
 export const orderSchema = z.object({
   orderId: z.number().int().positive(),
-  orderState: z.string(),
+  orderState: orderStateSchema,
   orderDate: z.string(),
   orderNo: z.string().nullable().optional(),
   orderType: z.string().optional(),
@@ -423,7 +437,7 @@ export const orderProductSchema = z.object({
 export const orderDetailSchema = z.object({
   orderId: z.number().int(),
   orderNo: z.string().nullable().optional(),
-  orderState: z.string(),
+  orderState: orderStateSchema,
   orderProducts: z.array(orderProductSchema).default([]),
   totalQuantity: z.number().int().nonnegative().optional(),
   totalAmount: z.coerce.number().nonnegative().optional(),
