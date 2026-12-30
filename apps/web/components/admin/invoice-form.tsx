@@ -14,7 +14,7 @@ export function InvoiceForm({ deliveryId }: { deliveryId: number }) {
     const invoiceNumber = String(data.get('invoiceNumber')).trim()
     if (!invoiceNumber) { setError('송장 번호를 입력하세요.'); return }
     const params = new URLSearchParams({ courier: String(data.get('courier')), invoiceNumber })
-    await run(`/api/deliveries/${deliveryId}/invoice?${params.toString()}`, { method: 'PATCH' }, '송장을 등록했습니다.')
+    await run(`/api/deliveries/${deliveryId}/invoice?${params.toString()}`, { method: 'PATCH' }, '송장을 등록했습니다. 주문 상태에는 잠시 후 반영됩니다.')
   }
 
   return (

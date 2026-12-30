@@ -63,6 +63,9 @@ export function orderBadgeClass(state: string): string {
   return `status-badge status-${group ?? state.toLowerCase()}`
 }
 
+// 백엔드가 취소를 받아 주는 상태. SOURCE: ../omisys Order.validateOrderUpdate
+export const CANCELLABLE_ORDER_STATES: ReadonlySet<string> = new Set(['PENDING_PAYMENT', 'COMPLETED'])
+
 /** 관리자용. 고객 화면은 여러 상태를 한 그룹으로 접지만 관리자는 서버 상태를 그대로 구분해야 한다. */
 export const ORDER_STATE_NAMES: Readonly<Record<string, string>> = {
   PENDING_PAYMENT: '결제 대기',

@@ -41,7 +41,7 @@ export default async function AdminDeliveriesPage({ searchParams }: Props) {
                   description={`주문 ${delivery.orderId}의 배송을 완료로 바꿉니다. 되돌릴 수 없습니다.`}
                   label="배송 완료"
                   method="PATCH"
-                  success="배송을 완료했습니다."
+                  success="배송을 완료했습니다. 주문 상태에는 잠시 후 반영됩니다."
                   title="배송을 완료할까요?"
                   url={`/api/deliveries/${delivery.deliveryId}/state/DELIVERED`}
                 />
