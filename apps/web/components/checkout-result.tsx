@@ -8,13 +8,14 @@ import { useEffect, useState } from 'react'
 import { orderBadgeClass, orderGroup, orderStateLabel } from '../lib/order-state'
 import { sessionFetch } from '../lib/session'
 import { CheckIcon, CloseIcon, InfoIcon } from './icons'
+import { PayOrderButton } from './order-actions'
 import { Sentences } from './sentences'
 
 const RETRY_MS = 2000
 const MAX_ATTEMPTS = 6
 
 const confirmedSentences = ['결제가 확인되었습니다.', '배송 상태는 주문 상세에서 볼 수 있습니다.'] as const
-const failSentences = ['결제가 취소되었거나 승인되지 않았습니다.', '주문 상세에서 주문 상태를 확인해주세요.'] as const
+const failSentences = ['결제가 취소되었거나 승인되지 않았습니다.', '주문 후 30분 안에는 다시 결제할 수 있습니다.'] as const
 const checkingSentences = ['결제사 응답을 확인하는 중입니다.', '이 화면을 닫지 말아주세요.'] as const
 const delayedSentences = ['결제 확인이 늦어지고 있습니다.', '다시 결제하지 말고 주문 내역에서 상태를 확인해주세요.'] as const
 
@@ -112,7 +113,8 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
         {reason ? <div><dt>사유</dt><dd>{reason}</dd></div> : null}
       </dl>
       <div className="result-actions">
-        <Link className="button dark" href={orderHref}>주문 상세 보기</Link>
+        {order && group === 'pending' ? <PayOrderButton label="다시 결제하기" orderId={order.orderId} /> : null}
+        <Link className={`button ${group === 'pending' ? 'ghost' : 'dark'}`} href={orderHref}>{validOrderId === null ? '주문 내역 보기' : '주문 상세 보기'}</Link>
         <Link className="button ghost" href="/shop">계속 쇼핑하기</Link>
       </div>
     </section>

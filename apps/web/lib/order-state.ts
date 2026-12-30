@@ -17,6 +17,7 @@ export const ORDER_FILTERS = [
   { key: 'paid', label: '결제 완료' },
   { key: 'shipping', label: '배송 중' },
   { key: 'delivered', label: '배송 완료' },
+  { key: 'confirmed', label: '구매 확정' },
   { key: 'cancelled', label: '취소·환불' },
 ] as const
 

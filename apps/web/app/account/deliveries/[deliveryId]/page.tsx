@@ -75,7 +75,7 @@ export default async function DeliveryDetailPage({ params }: DeliveryDetailPageP
 
       {group === 'delivered' ? (
         <div className="form-actions">
-          <Link className="button dark" href={`/account/orders/${delivery.orderId}`}>리뷰 작성</Link>
+          <Link className="button dark" href={`/account/orders/${delivery.orderId}`}>구매 확정하기</Link>
           <Link className="button ghost" href="/support">반품 신청</Link>
         </div>
       ) : null}

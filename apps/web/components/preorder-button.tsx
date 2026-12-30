@@ -47,7 +47,7 @@ export function PreorderButton({ preOrderId, state, addressId, authenticated }: 
       }
       const result = payload as { message?: string } | null
       if (!response.ok) throw new Error(result?.message ?? '사전예약을 완료하지 못했습니다.')
-      show('사전예약이 완료되었습니다.')
+      show('사전예약을 접수했습니다. 잠시 후 주문 내역에서 30분 안에 결제해주세요.')
       idempotencyKey.current = null
       router.refresh()
     } catch (caught) {

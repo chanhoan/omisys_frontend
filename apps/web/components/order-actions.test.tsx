@@ -1,38 +1,77 @@
 import '@testing-library/jest-dom/vitest'
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { OrderActions } from './order-actions'
 
 const refresh = vi.fn()
 const show = vi.fn()
+const assign = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 vi.mock('./toast', () => ({ useToast: () => ({ show }) }))
 
+const reply = (status: number, body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })))
+const buttons = () => screen.queryAllByRole('button').map((button) => button.textContent)
+const confirm = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }))
+  expect(fetch).not.toHaveBeenCalled()
+  fireEvent.click(screen.getAllByRole('button', { name }).at(-1) as HTMLElement)
+}
+
 describe('OrderActions', () => {
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); refresh.mockClear(); show.mockClear() })
+  beforeEach(() => { vi.stubGlobal('location', { origin: 'https://omi.test', assign }) })
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); refresh.mockClear(); show.mockClear(); assign.mockClear() })
 
-  it.each(['PENDING_PAYMENT', 'COMPLETED'])('offers cancelling while the server still accepts it: %s', (state) => {
+  it.each([
+    ['PENDING_PAYMENT', ['결제하기', '주문 취소']],
+    ['COMPLETED', ['주문 취소']],
+    ['READY_FOR_SHIPMENT', []],
+    ['SHIPPING', []],
+    ['DELIVERED', ['구매 확정']],
+    ['PURCHASE_CONFIRMED', []],
+    ['CANCELED', []],
+  ])('offers only what the server accepts for %s', (state, expected) => {
     render(<OrderActions orderId={3} orderState={state} />)
-    expect(screen.getByRole('button', { name: '주문 취소' })).toBeVisible()
-  })
-
-  it.each(['READY_FOR_SHIPMENT', 'SHIPPING', 'DELIVERED', 'PURCHASE_CONFIRMED', 'CANCELED'])('hides cancelling when the server refuses it: %s', (state) => {
-    render(<OrderActions orderId={3} orderState={state} />)
-    expect(screen.queryByRole('button', { name: '주문 취소' })).not.toBeInTheDocument()
+    expect(buttons()).toEqual(expected)
   })
 
   it('cancels only after confirming', async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ data: 3 }), { status: 200 }))
-    vi.stubGlobal('fetch', fetch)
+    reply(200, { data: 3 })
     render(<OrderActions orderId={3} orderState="COMPLETED" />)
-
-    fireEvent.click(screen.getByRole('button', { name: '주문 취소' }))
-    expect(fetch).not.toHaveBeenCalled()
-    fireEvent.click(screen.getAllByRole('button', { name: '주문 취소' }).at(-1) as HTMLElement)
-
+    confirm('주문 취소')
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(fetch).toHaveBeenCalledWith('/api/orders/3/cancel', { method: 'PATCH' })
+  })
+
+  it('confirms a purchase only after confirming', async () => {
+    reply(200, { data: 3 })
+    render(<OrderActions orderId={3} orderState="DELIVERED" />)
+    confirm('구매 확정')
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(fetch).toHaveBeenCalledWith('/api/orders/3/purchase-confirm', { method: 'PATCH' })
+  })
+
+  it('asks for a new payment page every time', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { orderId: 3, checkoutUrl: 'https://pay.toss.im/x' } }))))
+    render(<OrderActions orderId={3} orderState="PENDING_PAYMENT" />)
+    fireEvent.click(screen.getByRole('button', { name: '결제하기' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://pay.toss.im/x'))
+    expect(fetch).toHaveBeenCalledWith('/api/orders/3/checkout', { method: 'POST' })
+  })
+
+  it.each([
+    [409, { message: '결제를 기다리는 주문이 아닙니다.' }, '결제를 기다리는 주문이 아닙니다.'],
+    [503, {}, '결제 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.'],
+    [200, { data: { orderId: 3, checkoutUrl: 'javascript:alert(1)' } }, '결제 페이지 주소가 올바르지 않습니다.'],
+    [200, { data: { orderId: 3 } }, '결제 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.'],
+  ])('explains a failed payment start (%s) and shows the current state again', async (status, body, message) => {
+    reply(status, body)
+    render(<OrderActions orderId={3} orderState="PENDING_PAYMENT" />)
+    fireEvent.click(screen.getByRole('button', { name: '결제하기' }))
+    await waitFor(() => expect(show).toHaveBeenCalledWith(message))
+    expect(assign).not.toHaveBeenCalled()
+    expect(refresh).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '결제하기' })).toBeEnabled()
   })
 })

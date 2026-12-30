@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/link', () => ({ default: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }))
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('./toast', () => ({ useToast: () => ({ show: vi.fn() }) }))
+
 import { CheckoutResult } from './checkout-result'
 
 const order = (orderState: string) => new Response(JSON.stringify({
@@ -46,7 +49,18 @@ describe('CheckoutResult', () => {
 
     expect(screen.getByText('결제가 완료되지 않았습니다')).toBeVisible()
     expect(screen.getByText('사용자 취소')).toBeVisible()
+    expect(screen.getByRole('button', { name: '다시 결제하기' })).toBeEnabled()
     expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('guides to the order list when a failure comes back without an order', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<CheckoutResult status="fail" />)
+
+    expect(screen.getByText('결제가 완료되지 않았습니다')).toBeVisible()
+    expect(screen.getByRole('link', { name: '주문 내역 보기' })).toHaveAttribute('href', '/account/orders')
+    expect(screen.queryByRole('button', { name: '다시 결제하기' })).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('does not report an unknown order state as paid', async () => {
