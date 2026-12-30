@@ -32,6 +32,16 @@ describe('cartReducer', () => {
     expect(removed.items).toHaveLength(0)
   })
 
+  it('restores a removed item at its old index, or replaces it when present', () => {
+    const first = toCartItem(catalogProducts[0], 1)
+    const second = toCartItem(catalogProducts[1], 1)
+
+    expect(cartReducer({ items: [second] }, { type: 'restore', item: first, index: 0 }).items).toEqual([first, second])
+    expect(cartReducer({ items: [first] }, { type: 'restore', item: second, index: 5 }).items).toEqual([first, second])
+    expect(cartReducer({ items: [{ ...first, quantity: 2 }, second] }, { type: 'restore', item: first, index: 1 }).items)
+      .toEqual([first, second])
+  })
+
   it('does not add sold-out products', () => {
     expect(cartReducer(createEmptyCart(), { type: 'add', product: catalogProducts[3] })).toEqual(createEmptyCart())
   })

@@ -1,0 +1,126 @@
+import '@testing-library/jest-dom/vitest'
+
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { catalogProducts } from '@omi/domain'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { CartProvider, useCart } from './cart-provider'
+
+const first = catalogProducts[0]
+const second = catalogProducts[1]
+const reply = (status: number) => new Response(JSON.stringify({ data: null }), { status })
+
+// GET /api/carts 는 비워두고, 변경 요청만 각 테스트가 정한다.
+function setup(mutate: () => Promise<Response>) {
+  vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => (init ? mutate() : Promise.resolve(reply(401)))))
+  return renderHook(() => useCart(), { wrapper: CartProvider })
+}
+
+async function seeded() {
+  let next = () => Promise.resolve(reply(201))
+  const view = setup(() => next())
+  await act(async () => { await view.result.current.add(first) })
+  await act(async () => { await view.result.current.add(second) })
+  return { ...view, respond: (fn: () => Promise<Response>) => { next = fn } }
+}
+
+const lines = (items: readonly { productId: string; quantity: number }[]) => items.map((item) => [item.productId, item.quantity])
+
+const failures: [string, () => Promise<Response>][] = [
+  ['202 waiting', () => Promise.resolve(reply(202))],
+  ['500', () => Promise.resolve(reply(500))],
+  ['thrown fetch', () => Promise.reject(new Error('offline'))],
+]
+
+describe('CartProvider', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it.each([201, 401])('adds the item on %i', async (status) => {
+    const { result } = setup(() => Promise.resolve(reply(status)))
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.add(first) })
+
+    expect(applied).toBe(true)
+    expect(lines(result.current.state.items)).toEqual([[first.productId, 1]])
+  })
+
+  it.each(failures)('does not add the item on %s', async (_name, mutate) => {
+    const { result } = setup(mutate)
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.add(first) })
+
+    expect(applied).toBe(false)
+    expect(result.current.state.items).toHaveLength(0)
+  })
+
+  it.each(failures)('restores the quantity on %s', async (_name, mutate) => {
+    const { result, respond } = await seeded()
+    respond(mutate)
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.setQuantity(first.productId, 2) })
+
+    expect(applied).toBe(false)
+    expect(lines(result.current.state.items)).toEqual([[first.productId, 1], [second.productId, 1]])
+  })
+
+  it.each(failures)('restores a removed item in place on %s', async (_name, mutate) => {
+    const { result, respond } = await seeded()
+    respond(mutate)
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.remove(first.productId) })
+
+    expect(applied).toBe(false)
+    expect(lines(result.current.state.items)).toEqual([[first.productId, 1], [second.productId, 1]])
+  })
+
+  it('keeps a concurrent change to another item when rolling back', async () => {
+    const { result, respond } = await seeded()
+    let fail: (response: Response) => void = () => {}
+    respond(() => new Promise((resolve) => { fail = resolve }))
+    let removal: Promise<boolean> | undefined
+    act(() => { removal = result.current.remove(second.productId) })
+    await waitFor(() => expect(result.current.state.items).toHaveLength(1))
+
+    respond(() => Promise.resolve(reply(200)))
+    await act(async () => { await result.current.setQuantity(first.productId, 2) })
+    await act(async () => { fail(reply(500)); await removal })
+
+    expect(lines(result.current.state.items)).toEqual([[first.productId, 2], [second.productId, 1]])
+  })
+
+  it('restores a deleted item by posting its full quantity', async () => {
+    const { result } = await seeded()
+    await act(async () => { await result.current.setQuantity(first.productId, 2) })
+    const item = result.current.state.items[0]
+    await act(async () => { await result.current.remove(first.productId) })
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.restore(item, 0) })
+
+    expect(applied).toBe(true)
+    expect(lines(result.current.state.items)).toEqual([[first.productId, 2], [second.productId, 1]])
+    expect(fetch).toHaveBeenLastCalledWith('/api/carts/products', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ productId: first.productId, quantity: 2 }),
+    }))
+  })
+
+  it.each(failures)('does not restore a deleted item on %s', async (_name, mutate) => {
+    const { result, respond } = await seeded()
+    const item = result.current.state.items[0]
+    await act(async () => { await result.current.remove(first.productId) })
+    respond(mutate)
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.restore(item, 0) })
+
+    expect(applied).toBe(false)
+    expect(lines(result.current.state.items)).toEqual([[second.productId, 1]])
+  })
+
+  it('keeps optimistic changes for a guest', async () => {
+    const { result, respond } = await seeded()
+    respond(() => Promise.resolve(reply(401)))
+    await act(async () => { await result.current.remove(first.productId) })
+
+    expect(lines(result.current.state.items)).toEqual([[second.productId, 1]])
+  })
+})

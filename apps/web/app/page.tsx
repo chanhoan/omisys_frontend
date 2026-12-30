@@ -9,14 +9,13 @@ import { ContinueRail } from '../components/continue-rail'
 import { ProductGrid } from '../components/product-grid'
 import { ProductGridSkeleton } from '../components/product-skeleton'
 import { ProductShowcase } from '../components/product-showcase'
-import { ScrollReveal } from '../components/scroll-reveal'
 import { Sentences } from '../components/sentences'
-import { getCurrentUser, getMyCoupons, getMyTier, getProducts } from '../lib/server-fetch'
+import { getCurrentUser, getEvents, getMyCoupons, getMyTier, getProducts } from '../lib/server-fetch'
 
 const categories = [
-  { label: 'OUTERWEAR', title: '겨울 아우터', alt: '겨울 아우터', src: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85' },
-  { label: 'KNITWEAR', title: '데일리 니트', alt: '데일리 니트', src: 'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=900&q=85' },
-  { label: 'ACCESSORIES', title: '마무리 한 끗', alt: '액세서리', src: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85' },
+  { title: '겨울 아우터', keyword: '아우터', alt: '겨울 아우터', src: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85' },
+  { title: '데일리 니트', keyword: '니트', alt: '데일리 니트', src: 'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=900&q=85' },
+  { title: '마무리 한 끗', keyword: '가방', alt: '액세서리', src: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85' },
 ] as const
 
 const campaignSentences = ['형태를 지키는 소재.', '이번 에디트에서 만나보세요.'] as const
@@ -49,9 +48,10 @@ function couponAmountLabel(coupon: Coupon): string {
 }
 
 export default async function HomePage() {
-  const [productPage, user, tier, coupons] = await Promise.all([
-    getProducts({ sort: 'newest', size: 4 }), getCurrentUser(), getMyTier(), getMyCoupons(),
+  const [productPage, user, tier, coupons, eventPage] = await Promise.all([
+    getProducts({ sort: 'newest', size: 4 }), getCurrentUser(), getMyTier(), getMyCoupons(), getEvents(0),
   ])
+  const events = (eventPage?.content ?? []).filter((event) => !event.endAt || new Date(event.endAt) >= new Date()).slice(0, 2)
   const membershipTier = tier?.tier ?? user?.tier
   const featuredProducts = productPage?.content.length
     ? [...productPage.content, ...catalogProducts].filter((product, index, products) => products.findIndex((item) => item.productId === product.productId) === index).slice(0, 3)
@@ -60,7 +60,7 @@ export default async function HomePage() {
   const listedProducts = productPage?.content ?? []
 
   return <>
-    {user ? <section className="section" style={{ paddingBottom: 0 }}>
+    {user ? <section className="section home-benefits" style={{ paddingBottom: 0 }}>
       <div className="benefits-summary" style={{ margin: 0 }}>
         <div className="benefit-stat"><span>등급</span><strong>{membershipTier ?? 'MEMBER'}</strong></div>
         <div className="benefit-stat"><span>포인트</span><strong>{(user.point ?? 0).toLocaleString('ko-KR')} P</strong></div>
@@ -73,28 +73,32 @@ export default async function HomePage() {
 
     <ProductShowcase membershipTier={user ? membershipTier : undefined} products={featuredProducts} />
 
-    <ScrollReveal><section className="section">
-      <div className="section-heading"><div><p className="eyebrow">EXPLORE</p><h2>카테고리.</h2></div><Link className="more-link" href="/shop">전체 보기 ›</Link></div>
-      <div className="category-tiles">{categories.map((category) => <Link className="category-tile" href="/shop" key={category.label}><Image alt={category.alt} fill sizes="(max-width: 900px) 100vw, 33vw" src={category.src} /><span className="category-tile-label"><span className="eyebrow">{category.label}</span><h2>{category.title}</h2></span></Link>)}</div>
-    </section></ScrollReveal>
-
     <section className="section band-surface">
-      <div className="section-heading"><div><p className="eyebrow">{user ? 'CONTINUE' : 'LATEST EDIT'}</p><h2>{user ? '이어서 보기.' : '새로 나온 제품.'}</h2></div><Link className="more-link" href="/shop">모두 보기 ›</Link></div>
+      <div className="section-heading"><div><h2>{user ? '이어서 보기.' : '새로 나온 제품.'}</h2></div><Link className="more-link" href="/shop">모두 보기 ›</Link></div>
       <Suspense fallback={<ProductGridSkeleton count={4} />}>
         {listedProducts.length === 0 ? <ProductGridSkeleton count={4} />
-          : user ? <ScrollReveal><ContinueRail products={listedProducts} /></ScrollReveal>
-            : <ScrollReveal><ProductGrid products={listedProducts} /></ScrollReveal>}
+          : user ? <ContinueRail products={listedProducts} />
+            : <ProductGrid products={listedProducts} />}
       </Suspense>
     </section>
 
-    <ScrollReveal><section className="campaign-split section home-card">
+    <section className="section">
+      <div className="section-heading"><div><h2>카테고리.</h2></div><Link className="more-link" href="/shop">전체 보기 ›</Link></div>
+      <div className="category-tiles">{categories.map((category) => <Link className="category-tile" href={`/search?keyword=${encodeURIComponent(category.keyword)}`} key={category.keyword}><Image alt={category.alt} fill sizes="(max-width: 900px) 100vw, 33vw" src={category.src} /><span className="category-tile-label"><h2>{category.title}</h2></span></Link>)}</div>
+    </section>
+
+    {events.length > 0 ? <section className="section home-events">
+      <div className="section-heading"><h2>이벤트</h2><Link className="more-link" href="/events">모두 보기 ›</Link></div>
+      <ul className="event-list">{events.map((event) => <li className="event-card" key={event.id}><Link href={`/events/${event.id}`}><span className="event-image">{event.imgUrl ? <Image alt={event.title} fill sizes="100vw" src={event.imgUrl} /> : null}</span><span className="event-copy"><h2>{event.title}</h2></span></Link></li>)}</ul>
+    </section> : null}
+
+    <section className="campaign-split section home-card">
       <div className="campaign-image"><Image alt="소재 에디토리얼" fill sizes="(max-width: 720px) 100vw, 50vw" src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1200&q=85" /></div>
       <div className="campaign-copy">
-        <p className="eyebrow">MATERIAL NOTES · 04</p>
         <h2>부드러운 구조.</h2>
         <p><Sentences sentences={campaignSentences} /></p>
         <Link className="text-link light-link" href="/shop">에디트 살펴보기 ›</Link>
       </div>
-    </section></ScrollReveal>
+    </section>
   </>
 }

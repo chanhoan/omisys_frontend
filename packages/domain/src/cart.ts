@@ -29,6 +29,7 @@ export type CartAction =
   | { type: 'remove'; productId: string }
   | { type: 'clear' }
   | { type: 'replace'; items: readonly CartItemView[] }
+  | { type: 'restore'; item: CartItemView; index: number }
 
 // Project a full Product into the lean cart view (used when adding in-session or rehydrating from a fixture).
 export function toCartItem(product: Product, quantity: number): CartItemView {
@@ -67,6 +68,12 @@ export function createEmptyCart(): CartState {
 export function cartReducer(state: CartState, action: CartAction): CartState {
   if (action.type === 'replace') return { items: action.items }
   if (action.type === 'clear') return createEmptyCart()
+  if (action.type === 'restore') {
+    const { item, index } = action
+    return state.items.some((current) => current.productId === item.productId)
+      ? { items: state.items.map((current) => current.productId === item.productId ? item : current) }
+      : { items: [...state.items.slice(0, index), item, ...state.items.slice(index)] }
+  }
   if (action.type === 'remove') {
     return { items: state.items.filter((item) => item.productId !== action.productId) }
   }

@@ -18,13 +18,11 @@ export function ReviewActions({ review, viewerId }: ReviewActionsProps) {
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   if (viewerId === undefined || review.userId !== viewerId) return null
 
   async function handleDelete() {
     setPending(true)
-    setError(null)
     try {
       const response = await fetch(`/api/reviews/${review.reviewId}`, { method: 'DELETE' })
       const payload = await response.json() as { message?: string }
@@ -33,7 +31,7 @@ export function ReviewActions({ review, viewerId }: ReviewActionsProps) {
       setConfirmingDelete(false)
       router.refresh()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : '리뷰를 삭제하지 못했습니다.')
+      show(caught instanceof Error ? caught.message : '리뷰를 삭제하지 못했습니다.')
     } finally { setPending(false) }
   }
 
@@ -43,13 +41,12 @@ export function ReviewActions({ review, viewerId }: ReviewActionsProps) {
     <span className="review-actions">
       <button onClick={() => setEditing(true)} type="button">수정</button>
       <button className="is-danger" disabled={pending} onClick={() => setConfirmingDelete(true)} type="button">삭제</button>
-      {error ? <span role="alert">{error}</span> : null}
       <ConfirmDialog
         cancelLabel="취소"
         confirmLabel="삭제"
         description={<Sentences sentences={deleteSentences} />}
         destructive
-        onCancel={() => { if (!pending) { setConfirmingDelete(false); setError(null) } }}
+        onCancel={() => { if (!pending) setConfirmingDelete(false) }}
         onConfirm={handleDelete}
         open={confirmingDelete}
         pending={pending}

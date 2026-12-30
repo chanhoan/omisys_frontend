@@ -11,8 +11,9 @@ describe('ProductShowcase', () => {
     render(<ProductShowcase products={catalogProducts.slice(0, 3)} />)
     const hero = catalogProducts[0]
 
-    expect(screen.getByText(hero.productName)).toBeVisible()
-    expect(screen.getByText(formatWon(hero.discountedPrice))).toBeVisible()
+    // 데스크톱 패널과 모바일 카드에 한 번씩 있고, CSS 가 한쪽만 보여준다.
+    expect(screen.getAllByText(hero.productName)).toHaveLength(2)
+    expect(screen.getAllByText(formatWon(hero.discountedPrice))).toHaveLength(2)
     expect(screen.getByRole('link', { name: '스토어 보기' })).toHaveAttribute('href', '/shop')
     expect(screen.getByRole('link', { name: /드롭 04 살펴보기/ })).toHaveAttribute('href', '/shop?sort=newest')
   })

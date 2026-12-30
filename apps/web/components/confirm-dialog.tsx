@@ -1,6 +1,7 @@
 'use client'
 
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 export interface ConfirmDialogProps {
   open: boolean
@@ -44,21 +45,41 @@ export function ConfirmDialog({
 
   if (!open) return null
 
+  // 모바일 시트는 확인 버튼이 위다. CSS 로 뒤집으면 포커스 순서가 어긋나므로 DOM 순서를 바꾼다.
+  const isSheet = window.matchMedia?.('(max-width:900px)').matches ?? false
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape' && !pending) onCancel()
     if (event.key !== 'Tab' || pending) return
 
-    if (event.shiftKey && document.activeElement === cancelButtonRef.current) {
+    const [first, last] = isSheet
+      ? [confirmButtonRef.current, cancelButtonRef.current]
+      : [cancelButtonRef.current, confirmButtonRef.current]
+    if (event.shiftKey && document.activeElement === first) {
       event.preventDefault()
-      confirmButtonRef.current?.focus()
-    } else if (!event.shiftKey && document.activeElement === confirmButtonRef.current) {
+      last?.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault()
-      cancelButtonRef.current?.focus()
+      first?.focus()
     }
   }
 
-  return (
-    <div className="dialog-scrim">
+  const cancelButton = (
+    <button className="button ghost" disabled={pending} key="cancel" onClick={onCancel} ref={cancelButtonRef} type="button">
+      {cancelLabel}
+    </button>
+  )
+  const confirmButton = (
+    <button className={`button ${destructive ? 'danger' : 'dark'}`} disabled={pending} key="confirm" onClick={onConfirm} ref={confirmButtonRef} type="button">
+      {confirmLabel}
+    </button>
+  )
+
+  return createPortal(
+    <div
+      className="dialog-scrim"
+      onClick={(event) => { if (!destructive && !pending && event.target === event.currentTarget) onCancel() }}
+    >
       <div
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
@@ -70,14 +91,10 @@ export function ConfirmDialog({
         <h2 id={titleId}>{title}</h2>
         <p id={descriptionId}>{description}</p>
         <div className="dialog-actions">
-          <button className="button ghost" disabled={pending} onClick={onCancel} ref={cancelButtonRef} type="button">
-            {cancelLabel}
-          </button>
-          <button className={`button${destructive ? ' danger' : ''}`} disabled={pending} onClick={onConfirm} ref={confirmButtonRef} type="button">
-            {confirmLabel}
-          </button>
+          {isSheet ? [confirmButton, cancelButton] : [cancelButton, confirmButton]}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

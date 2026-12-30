@@ -43,6 +43,21 @@ describe('QueueClient', () => {
     vi.useRealTimers()
   })
 
+  it('counts only the people ahead of the 1-based rank', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      queueResponse(202, { state: 'WAITING', rank: 5, retryAfterSeconds: 30 }),
+    ))
+
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    expect(screen.getByText(/앞에/)).toHaveTextContent('앞에 4명')
+    // 상태 변화는 읽어주되, 매초 바뀌는 카운트다운은 읽지 않는다.
+    expect(screen.getByText(/앞에/).closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByText(/초 후 재확인/)).toHaveAttribute('aria-live', 'off')
+    expect(screen.getByLabelText('대기 순번 5번')).toHaveTextContent('5내 순번')
+  })
+
   it('uses the longest server retry interval before polling again', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(queueResponse(202, { state: 'WAITING', rank: 5, retryAfterSeconds: 30 }, '40'))

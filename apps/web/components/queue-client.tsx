@@ -168,9 +168,9 @@ export function QueueClient({ returnHref = '/shop' }: { returnHref?: string }) {
         <h1>{nearFront ? '거의 다 왔습니다' : '접속을 기다리고 있습니다'}</h1>
         <p><Sentences sentences={nearFront ? nearSentences : waitSentences} /></p>
         <div className="queue-meta">
-          <span className="queue-chip">앞에 <b>{view.rank}</b>명</span>
+          <span className="queue-chip">앞에 <b>{view.rank - 1}</b>명</span>
           <span className="queue-chip">예상 <b>{waitEstimate(view.rank)}</b></span>
-          <span className="queue-chip"><b>{countdown}</b>초 후 재확인</span>
+          <span aria-live="off" className="queue-chip"><b>{countdown}</b>초 후 재확인</span>
         </div>
         <div className="queue-bar" aria-hidden="true"><i style={{ width: `${progress * 100}%` }} /></div>
         {nearFront
