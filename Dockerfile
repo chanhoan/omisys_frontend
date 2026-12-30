@@ -19,7 +19,8 @@ RUN npm run build --workspace @omi/web
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+# 백엔드는 시간대 없는 날짜를 Asia/Seoul 기준으로 보낸다.
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 TZ=Asia/Seoul
 
 # 이미지 최적화와 조회 캐시를 .next/cache 에 쓰므로 실행 사용자가 소유해야 한다.
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
