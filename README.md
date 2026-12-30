@@ -41,6 +41,15 @@ HOME=/tmp/omi-home EXPO_NO_TELEMETRY=1 \
   npx expo export --platform android --output-dir /tmp/omi-expo-export
 ```
 
+## 컨테이너
+
+```bash
+docker build -t omisys-web .
+docker run -p 3000:3000 -e OMISYS_GATEWAY_URL=http://<gateway>:19091 omisys-web
+```
+
+`main`에 머지되면 `.github/workflows/web-image.yml`이 `ghcr.io/chanhoan/omisys-web:latest`(linux/amd64)를 올립니다. 운영 인증 쿠키는 `Secure`이므로 앞단에 HTTPS 프록시가 필요합니다.
+
 ## 연동 상태
 
 현재 화면은 `ProductResponse`와 같은 shape의 fixture로 독립 실행됩니다. 실제 백엔드 연동에 필요한 변경은 [backend-contract.md](docs/backend-contract.md)에 정의되어 있습니다.

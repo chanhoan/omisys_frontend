@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.env*
+**/*.tsbuildinfo
+.git
+.design
+.playwright-mcp
+apps/mobile/*
+!apps/mobile/package.json
+coverage
+docs
+reference
