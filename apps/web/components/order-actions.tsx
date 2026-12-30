@@ -8,7 +8,7 @@ import { ConfirmDialog } from './confirm-dialog'
 import { Sentences } from './sentences'
 import { useToast } from './toast'
 
-const CANCELLABLE = new Set(['PENDING', 'PENDING_PAYMENT', 'PAID', 'COMPLETED', 'READY_FOR_SHIPMENT'])
+const CANCELLABLE = new Set(['PENDING', 'PENDING_PAYMENT', 'PAID', 'COMPLETED'])
 
 interface OrderActionsProps { orderId: number; orderNo?: string | null; orderState: string }
 
