@@ -5,7 +5,7 @@ import { cartReducer, createEmptyCart, getCartSummary, type CartItemView, type C
 import { usePathname } from 'next/navigation'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useReducer, useRef } from 'react'
 
-import { SessionExpiredError, sessionFetch } from '../lib/session'
+import { SessionExpiredError, sessionFetch, sessionIssuedAt } from '../lib/session'
 
 interface CartContextValue {
   state: CartState
@@ -27,6 +27,8 @@ async function readServerCart(): Promise<readonly CartItemView[] | 'guest' | 'un
   try {
     const response = await sessionFetch('/api/carts')
     if (response.status === 401) return 'guest'
+    // 한 번도 담지 않았거나 주문으로 비워진 장바구니에 서버는 400 을 준다.
+    if (response.status === 400) return []
     if (response.status !== 200) return 'unknown'
     const parsed = apiResponseSchema(cartBackendSchema).safeParse(await response.json())
     if (!parsed.success) return 'unknown'
@@ -52,7 +54,8 @@ function postItem(productId: string, quantity: number): [string, RequestInit] {
   }]
 }
 
-export function CartProvider({ children }: { children: ReactNode }) {
+/** `hasToken` 은 서버가 본 인증 쿠키다. 저장소가 막혀 로그인 표시를 남기지 못한 브라우저도 장바구니를 읽게 한다. */
+export function CartProvider({ children, hasToken = false }: { children: ReactNode; hasToken?: boolean }) {
   const [state, dispatch] = useReducer(cartReducer, undefined, createEmptyCart)
   const summary = getCartSummary(state)
 
@@ -62,7 +65,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   /** 서버 장바구니를 읽고 비로그인 여부를 돌려준다. */
   const hydrate = useCallback(async (): Promise<boolean | undefined> => {
-    const cart = await readServerCart()
+    // 비로그인이 분명하면 묻지 않는다. 화면마다 401 이 남는다.
+    const cart = hasToken || sessionIssuedAt() !== null ? await readServerCart() : 'guest'
     if (cart === 'unknown') return isGuestRef.current
     if (cart === 'guest') {
       if (isGuestRef.current === false) dispatch({ type: 'clear' })
@@ -72,7 +76,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     isGuestRef.current = false
     dispatch({ type: 'replace', items: cart })
     return false
-  }, [])
+  }, [hasToken])
 
   // 대기열 때문에 읽지 못했으면 다음 화면으로 옮길 때 다시 읽는다.
   useEffect(() => {

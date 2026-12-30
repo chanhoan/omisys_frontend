@@ -9,6 +9,7 @@ import { PreorderCountdown } from '../../components/preorder-countdown'
 import { Sentences } from '../../components/sentences'
 import { StateBlock } from '../../components/state-block'
 import { ToastButton } from '../../components/toast-button'
+import { preorderState } from '../../lib/preorder-state'
 import { admitted, getAddresses, getCurrentUser, getPreorders } from '../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '사전예약' }
@@ -18,12 +19,6 @@ interface PreorderPageProps { searchParams: Promise<{ gate?: string }> }
 const gateSentences = ['사전예약은 회원 계정으로만 신청할 수 있습니다.', '로그인 후 이 페이지로 돌아옵니다.'] as const
 const emptySentences = ['새 드롭이 열리면 알려드릴까요?', '알림을 신청하면 오픈 시각에 맞춰 안내합니다.'] as const
 const errorSentences = ['일시적인 오류입니다. 잠시 후 다시 시도해주세요.', '문제가 계속되면 고객지원으로 알려주세요.'] as const
-
-function preorderState(value: string): 'open' | 'scheduled' | 'closed' {
-  if (value === 'OPEN_FOR_ORDER') return 'open'
-  if (value === 'SCHEDULED' || value === 'PENDING') return 'scheduled'
-  return 'closed'
-}
 
 const STATE_LABEL = { open: '진행 중', scheduled: '오픈 예정', closed: '마감' } as const
 
@@ -67,14 +62,14 @@ export default async function PreorderPage({ searchParams }: PreorderPageProps) 
   }
 
   const defaultAddressId = addresses?.find((address) => address.isDefault)?.id ?? addresses?.[0]?.id
-  const openCount = page.content.filter((preorder) => preorderState(preorder.state) === 'open').length
+  const openCount = page.content.filter((preorder) => preorderState(preorder) === 'open').length
 
   return (
     <section className="listing-page section">
       <div className="listing-title"><div><p className="eyebrow">PRE-ORDER</p><h1>사전예약.</h1></div><p>진행 {openCount}건</p></div>
       <ul className="preorder-list">
         {page.content.map((preorder) => {
-          const state = preorderState(preorder.state)
+          const state = preorderState(preorder)
           return <li className="preorder-card" key={preorder.preOrderId}>
             <div className="preorder-copy">
               <span className={`preorder-state is-${state}`}>{STATE_LABEL[state]}</span>

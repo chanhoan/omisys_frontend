@@ -54,7 +54,10 @@ describe('CartProvider', () => {
     const { result } = renderHook(() => useCart(), { wrapper: CartProvider })
     await act(async () => { await result.current.add(first) })
 
+    expect(vi.mocked(fetch).mock.calls.filter(([, init]) => !init)).toHaveLength(0)
+
     signedIn = true
+    markSession()
     let moved: boolean | undefined
     await act(async () => { moved = await result.current.syncSession() })
     expect(moved).toBe(true)
@@ -62,6 +65,33 @@ describe('CartProvider', () => {
     expect(result.current.state.items[0].name).toBe('Server item')
 
     signedIn = false
+    clearSession()
+    await act(async () => { await result.current.syncSession() })
+    expect(result.current.state.items).toHaveLength(0)
+  })
+
+  it('reads the server cart only when someone may be signed in', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => cartReply([row(first.productId, 2)])))
+    renderHook(() => useCart(), { wrapper: CartProvider })
+    await act(async () => {})
+    expect(fetch).not.toHaveBeenCalled()
+
+    // 저장소가 막혀 로그인 표시가 없어도 인증 쿠키가 있으면 읽는다.
+    const { result } = renderHook(() => useCart(), { wrapper: ({ children }) => <CartProvider hasToken>{children}</CartProvider> })
+    await waitFor(() => expect(lines(result.current.state.items)).toEqual([[first.productId, 2]]))
+  })
+
+  it.each([
+    ['200 with no rows', () => cartReply([])],
+    ['400 for a missing cart', () => reply(400)],
+  ])('treats %s as an empty cart', async (_name, answer) => {
+    markSession()
+    let cart: () => Response = () => cartReply([row(first.productId, 1)])
+    vi.stubGlobal('fetch', vi.fn(async () => cart()))
+    const { result } = renderHook(() => useCart(), { wrapper: CartProvider })
+    await waitFor(() => expect(result.current.state.items).toHaveLength(1))
+
+    cart = answer
     await act(async () => { await result.current.syncSession() })
     expect(result.current.state.items).toHaveLength(0)
   })
