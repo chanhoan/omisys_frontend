@@ -39,3 +39,17 @@ export function deliveryBadgeClass(state: string): string {
   const group = deliveryGroup(state)
   return `status-badge status-${group ?? state.toLowerCase()}`
 }
+
+// SOURCE: ../omisys Courier.java
+export const COURIERS: Readonly<Record<string, string>> = {
+  CJ_LOGISTICS: 'CJ대한통운',
+  LOTTE_LOGISTICS: '롯데택배',
+  HANJIN_LOGISTICS: '한진택배',
+  LOGEN_LOGISTICS: '로젠택배',
+  POST_OFFICE: '우체국택배',
+  KGB_LOGISTICS: 'KGB택배',
+}
+
+export function courierName(code: string | null | undefined): string {
+  return code ? COURIERS[code] ?? code : ''
+}

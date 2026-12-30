@@ -7,7 +7,7 @@ import { TruckIcon } from '../../../components/icons'
 import { OrderListSkeleton } from '../../../components/product-skeleton'
 import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
-import { DELIVERY_FILTERS, deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../lib/delivery-state'
+import { courierName, DELIVERY_FILTERS, deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../lib/delivery-state'
 import { admitted, getMyDeliveries } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '배송 조회' }
@@ -49,7 +49,7 @@ export default async function DeliveriesPage({ searchParams }: DeliveriesPagePro
               <li className="delivery-card" key={delivery.deliveryId}>
                 <div className="delivery-card-body">
                   <strong>#{delivery.orderId}</strong>
-                  <span>{trackable ? [delivery.courier, delivery.invoiceNumber].filter(Boolean).join(' · ') : '운송장 등록 대기'}</span>
+                  <span>{trackable ? [courierName(delivery.courier), delivery.invoiceNumber].filter(Boolean).join(' · ') : '운송장 등록 대기'}</span>
                 </div>
                 <div className="address-actions">
                   <span className={deliveryBadgeClass(delivery.state)}>{deliveryStateLabel(delivery.state)}</span>

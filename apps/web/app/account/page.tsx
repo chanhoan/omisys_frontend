@@ -7,6 +7,7 @@ import { LogoutButton } from '../../components/logout-button'
 import { Sentences } from '../../components/sentences'
 import { TierTrack } from '../../components/tier-track'
 import { ToastButton } from '../../components/toast-button'
+import { isAdminRole } from '../../lib/admin-fetch'
 import { orderGroup } from '../../lib/order-state'
 import { admitted, getCurrentUser, getMyCoupons, getMyTier, getOrders } from '../../lib/server-fetch'
 
@@ -95,6 +96,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       </div>
 
       <div className="form-actions" style={{ marginTop: 34 }}>
+        {isAdminRole(user.role) ? <Link className="button dark" href="/admin">관리자 화면</Link> : null}
         <LogoutButton className="button ghost" />
         <ToastButton className="button ghost" label="회원 탈퇴" message="회원 탈퇴는 고객지원으로 문의해주세요." />
       </div>
