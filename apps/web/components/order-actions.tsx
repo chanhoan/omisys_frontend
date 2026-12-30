@@ -4,13 +4,12 @@ import { useRouter } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 
 import { resolveCheckoutUrl } from '../lib/checkout-url'
+import { CANCELLABLE_ORDER_STATES } from '../lib/order-state'
 import { sessionMutate } from '../lib/session'
 import { ConfirmDialog } from './confirm-dialog'
 import { Sentences } from './sentences'
 import { useToast } from './toast'
 
-// 백엔드가 받아 주는 상태에서만 버튼을 보여준다.
-const CANCELLABLE = new Set(['PENDING_PAYMENT', 'COMPLETED'])
 const PAY_FAILURE = '결제 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.'
 
 /** 결제 주소는 만료되므로 저장하지 않고 누를 때마다 새로 받는다. */
@@ -106,7 +105,7 @@ export function OrderActions({ orderId, orderNo, orderState }: OrderActionsProps
           url={`/api/orders/${orderId}/purchase-confirm`}
         />
       ) : null}
-      {CANCELLABLE.has(orderState) ? (
+      {CANCELLABLE_ORDER_STATES.has(orderState) ? (
         <OrderPatch
           description={<Sentences sentences={[
             `#${orderNo ?? orderId} 주문이 취소되고 재고가 복구됩니다.`,
