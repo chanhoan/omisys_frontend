@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { cookies } from 'next/headers'
 
 import { CartProvider } from '../components/cart-provider'
 import { SiteFooter } from '../components/site-footer'
@@ -15,11 +16,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { viewportFit: 'cover' }
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const hasToken = (await cookies()).has('accessToken')
+
   return (
     <html lang="ko" data-scroll-behavior="smooth">
       <body>
-        <CartProvider>
+        <CartProvider hasToken={hasToken}>
           <ToastProvider>
             <SiteHeader />
             <main>{children}</main>

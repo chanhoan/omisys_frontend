@@ -23,7 +23,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   const categoryIdNum = Number.isInteger(requestedCategoryId) && requestedCategoryId > 0 ? requestedCategoryId : undefined
   const requestedPage = Number(page)
   const pageNum = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 0
-  const [productPage, categories] = await Promise.all([getProducts({ categoryId: categoryIdNum, sort: sort ?? 'popular', page: pageNum }), getCategories()])
+  const [productPage, categories] = await Promise.all([getProducts({ categoryId: categoryIdNum, sort, page: pageNum }), getCategories()])
   const baseQuery = new URLSearchParams({ ...(categoryId ? { categoryId } : {}), ...(sort ? { sort } : {}) })
   const currentHref = `/shop${baseQuery.toString() ? `?${baseQuery.toString()}` : ''}`
   const pageHref = (nextPage: number) => { const params = new URLSearchParams(baseQuery); params.set('page', String(nextPage)); return `/shop?${params.toString()}` }

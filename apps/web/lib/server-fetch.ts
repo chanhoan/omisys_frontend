@@ -44,6 +44,8 @@ import {
   type UserTier,
 } from '@omi/api'
 
+import { backendSort } from './product-sort'
+
 function gateway(): string {
   const url = process.env.OMISYS_GATEWAY_URL
   if (!url) throw new Error('OMISYS_GATEWAY_URL is not configured')
@@ -125,7 +127,7 @@ export interface ProductQuery {
 export async function getProducts(query: ProductQuery = {}): Promise<ProductPage | null> {
   const params = new URLSearchParams()
   if (query.categoryId !== undefined) params.set('categoryId', String(query.categoryId))
-  if (query.sort) params.set('sort', query.sort)
+  params.set('sort', backendSort(query.sort))
   if (query.page !== undefined) params.set('page', String(query.page))
   params.set('size', String(query.size ?? 30))
   if (query.brandName) params.set('brandName', query.brandName)
