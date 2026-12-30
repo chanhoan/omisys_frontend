@@ -2,12 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { DeliveryStatusFilter } from '../../../components/delivery-status-filter'
+import { ChipFilter } from '../../../components/chip-filter'
 import { TruckIcon } from '../../../components/icons'
 import { OrderListSkeleton } from '../../../components/product-skeleton'
 import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
-import { deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../lib/delivery-state'
+import { DELIVERY_FILTERS, deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../lib/delivery-state'
 import { admitted, getMyDeliveries } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '배송 조회' }
@@ -26,7 +26,7 @@ export default async function DeliveriesPage({ searchParams }: DeliveriesPagePro
     <section className="account-section section">
       <p className="eyebrow">ACCOUNT</p>
       <h1>배송 조회.</h1>
-      <Suspense fallback={<OrderListSkeleton count={1} />}><DeliveryStatusFilter /></Suspense>
+      <Suspense fallback={<OrderListSkeleton count={1} />}><ChipFilter items={DELIVERY_FILTERS} label="배송 상태 필터" param="state" /></Suspense>
       {all.length === 0 ? (
         <StateBlock
           action={<Link className="button dark" href="/account/orders">주문 내역 보기</Link>}

@@ -10,12 +10,13 @@ import { ProductGridSkeleton } from '../components/product-skeleton'
 import { ProductShowcase } from '../components/product-showcase'
 import { Sentences } from '../components/sentences'
 import { StateBlock } from '../components/state-block'
-import { getCurrentUser, getEvents, getMyCoupons, getMyTier, getProducts, unlessWaiting } from '../lib/server-fetch'
+import { getCategories, getCurrentUser, getEvents, getMyCoupons, getMyTier, getProducts, unlessWaiting } from '../lib/server-fetch'
 
-const categories = [
-  { title: '겨울 아우터', keyword: '아우터', alt: '겨울 아우터', src: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85' },
-  { title: '데일리 니트', keyword: '니트', alt: '데일리 니트', src: 'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=900&q=85' },
-  { title: '마무리 한 끗', keyword: '가방', alt: '액세서리', src: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85' },
+// 카테고리 응답에는 사진이 없다. 사진을 준비한 카테고리만, 서버에 실제로 있을 때 보여준다.
+const CATEGORY_PHOTOS = [
+  { name: '아우터', src: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85' },
+  { name: '티셔츠', src: 'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=900&q=85' },
+  { name: '가방', src: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85' },
 ] as const
 
 const campaignSentences = ['형태를 지키는 소재.', '이번 에디트에서 만나보세요.'] as const
@@ -48,11 +49,15 @@ function couponAmountLabel(coupon: Coupon): string {
 }
 
 export default async function HomePage() {
-  const [productPage, user, tier, coupons, eventPage] = await Promise.all([
-    getProducts({ sort: 'newest', size: 4 }), unlessWaiting(getCurrentUser()), unlessWaiting(getMyTier()), unlessWaiting(getMyCoupons()), getEvents(0),
+  const [productPage, user, tier, coupons, eventPage, categories] = await Promise.all([
+    getProducts({ sort: 'newest', size: 4 }), unlessWaiting(getCurrentUser()), unlessWaiting(getMyTier()), unlessWaiting(getMyCoupons()), getEvents(0), getCategories(),
   ])
   const events = (eventPage?.content ?? []).filter((event) => !event.endAt || new Date(event.endAt) >= new Date()).slice(0, 2)
   const membershipTier = tier?.tier ?? user?.tier
+  const categoryTiles = CATEGORY_PHOTOS.flatMap(({ name, src }) => {
+    const match = (categories ?? []).flatMap((category) => [category, ...(category.subCategories ?? [])]).find((category) => category.name === name)
+    return match ? [{ categoryId: match.categoryId, name, src }] : []
+  })
   const expiring = user ? findExpiringCoupon(coupons?.content ?? []) : null
   const listedProducts = productPage?.content ?? []
 
@@ -83,10 +88,10 @@ export default async function HomePage() {
       </Suspense>
     </section>
 
-    <section className="section">
-      <div className="section-heading"><div><h2>카테고리.</h2></div><Link className="more-link" href="/shop">전체 보기 ›</Link></div>
-      <div className="category-tiles">{categories.map((category) => <Link className="category-tile" href={`/search?keyword=${encodeURIComponent(category.keyword)}`} key={category.keyword}><Image alt={category.alt} fill sizes="(max-width: 900px) 100vw, 33vw" src={category.src} /><span className="category-tile-label"><h2>{category.title}</h2></span></Link>)}</div>
-    </section>
+    {categoryTiles.length > 0 ? <section className="section">
+      <div className="section-heading"><div><h2>카테고리</h2></div><Link className="more-link" href="/shop">전체 보기 ›</Link></div>
+      <div className="category-tiles">{categoryTiles.map(({ categoryId, name, src }) => <Link className="category-tile" href={`/shop?categoryId=${categoryId}`} key={categoryId}><Image alt="" fill sizes="(max-width: 900px) 100vw, 33vw" src={src} /><span className="category-tile-label"><h2>{name}</h2></span></Link>)}</div>
+    </section> : null}
 
     {events.length > 0 ? <section className="section home-events">
       <div className="section-heading"><h2>이벤트</h2><Link className="more-link" href="/events">모두 보기 ›</Link></div>

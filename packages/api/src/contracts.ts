@@ -140,6 +140,8 @@ export const categorySchema = z.object({
   categoryId: z.number().int().positive(),
   name: z.string(),
   parentCategoryId: z.number().int().positive().nullable().optional(),
+  // 트리는 2단계다. 상품은 하위 카테고리에 달린다.
+  subCategories: z.array(z.object({ categoryId: z.number().int().positive(), name: z.string() })).nullable().optional(),
 })
 
 export type Category = z.infer<typeof categorySchema>
