@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
 import {
@@ -49,6 +50,34 @@ function gateway(): string {
   return url.replace(/\/$/, '')
 }
 
+/** 게이트웨이가 조회를 처리하지 않고 대기열에 세웠다. 데이터 없음이나 비로그인과 다르다. */
+export class QueueWaitingError extends Error {
+  constructor() {
+    super('접속 대기 중입니다.')
+    this.name = 'QueueWaitingError'
+  }
+}
+
+/** 대기열에 섰으면 대기 화면으로 보내고, 차례가 되면 `path` 로 돌아온다. */
+export async function admitted<T>(path: string, work: Promise<T>): Promise<T> {
+  try {
+    return await work
+  } catch (error) {
+    if (error instanceof QueueWaitingError) redirect(`/queue?${new URLSearchParams({ next: path }).toString()}`)
+    throw error
+  }
+}
+
+/** 공개 화면에 덧붙이는 개인 정보용. 대기 중이면 그 부분만 비우고 화면은 그대로 보여준다. */
+export async function unlessWaiting<T>(work: Promise<T | null>): Promise<T | null> {
+  try {
+    return await work
+  } catch (error) {
+    if (error instanceof QueueWaitingError) return null
+    throw error
+  }
+}
+
 async function serverGet<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -70,13 +99,15 @@ async function serverGet<T>(
     }
 
     const res = await fetch(`${gateway()}${path}`, fetchOptions)
+    if (res.status === 202) throw new QueueWaitingError()
     if (!res.ok) return null
 
     const json: unknown = await res.json()
     const parsed = apiResponseSchema(schema).safeParse(json)
     if (!parsed.success) return null
     return parsed.data.data
-  } catch {
+  } catch (error) {
+    if (error instanceof QueueWaitingError) throw error
     return null
   }
 }

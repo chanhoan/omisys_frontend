@@ -7,7 +7,7 @@ import { Sentences } from '../../../../components/sentences'
 import { StateBlock } from '../../../../components/state-block'
 import { deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../../lib/delivery-state'
 import { formatStamp } from '../../../../lib/format'
-import { getDelivery, getDeliveryTracking } from '../../../../lib/server-fetch'
+import { admitted, getDelivery, getDeliveryTracking } from '../../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '배송 추적' }
 
@@ -18,7 +18,7 @@ const emptySentences = ['상품 준비가 완료되면 운송장 번호가 등�
 export default async function DeliveryDetailPage({ params }: DeliveryDetailPageProps) {
   const { deliveryId } = await params
   const id = Number(deliveryId)
-  const [delivery, tracking] = await Promise.all([getDelivery(id), getDeliveryTracking(id)])
+  const [delivery, tracking] = await admitted(`/account/deliveries/${deliveryId}`, Promise.all([getDelivery(id), getDeliveryTracking(id)]))
   if (!delivery) notFound()
 
   const group = deliveryGroup(delivery.state)

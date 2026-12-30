@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { sessionMutate } from '../lib/session'
 import { ConfirmDialog } from './confirm-dialog'
 import { ReviewForm, type ReviewDraft } from './review-form'
 import { Sentences } from './sentences'
@@ -24,7 +25,7 @@ export function ReviewActions({ review, viewerId }: ReviewActionsProps) {
   async function handleDelete() {
     setPending(true)
     try {
-      const response = await fetch(`/api/reviews/${review.reviewId}`, { method: 'DELETE' })
+      const response = await sessionMutate(`/api/reviews/${review.reviewId}`, { method: 'DELETE' })
       const payload = await response.json() as { message?: string }
       if (!response.ok) throw new Error(payload.message ?? '리뷰를 삭제하지 못했습니다.')
       show('리뷰를 삭제했습니다.')

@@ -1,0 +1,59 @@
+import '@testing-library/jest-dom/vitest'
+
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/link', () => ({ default: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }))
+
+import { CheckoutResult } from './checkout-result'
+
+const order = (orderState: string) => new Response(JSON.stringify({
+  statusName: 'OK', message: null, data: { orderId: 12, orderNo: 'A-12', orderState, orderProducts: [], totalRealAmount: 5000 },
+}), { status: 200 })
+const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+describe('CheckoutResult', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+  it('confirms only after the server reports the order as paid', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(order('PENDING_PAYMENT')).mockResolvedValueOnce(order('COMPLETED')))
+    render(<CheckoutResult orderId="12" status="success" />)
+
+    expect(screen.getByText('결제 결과를 확인하고 있습니다')).toBeVisible()
+    expect(screen.getByText('#12')).toBeVisible()
+    await flush()
+    expect(screen.queryByText('주문이 완료되었습니다')).not.toBeInTheDocument()
+    await flush(2000)
+    expect(screen.getByText('주문이 완료되었습니다')).toBeVisible()
+    expect(screen.getByText('₩5,000')).toBeVisible()
+  })
+
+  it('stops checking and points to the order when confirmation is late', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
+    render(<CheckoutResult orderId="12" status="success" />)
+    await flush(60_000)
+
+    expect(screen.getByText('결제를 확인하고 있습니다')).toBeVisible()
+    expect(screen.getByRole('link', { name: '주문 상세 보기' })).toHaveAttribute('href', '/account/orders/12')
+    expect(fetch).toHaveBeenCalledTimes(6)
+  })
+
+  it('shows a failed payment with its reason and no retry loop', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => order('PENDING_PAYMENT')))
+    render(<CheckoutResult orderId="12" reason="사용자 취소" status="fail" />)
+    await flush(60_000)
+
+    expect(screen.getByText('결제가 완료되지 않았습니다')).toBeVisible()
+    expect(screen.getByText('사용자 취소')).toBeVisible()
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('does not trust a success status without an order', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<CheckoutResult status="success" />)
+
+    expect(screen.getByText('결제가 완료되지 않았습니다')).toBeVisible()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

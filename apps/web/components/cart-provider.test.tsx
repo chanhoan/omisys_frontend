@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { catalogProducts } from '@omi/domain'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { clearSession, markSession } from '../lib/session'
 import { CartProvider, useCart } from './cart-provider'
 
 const first = catalogProducts[0]
@@ -15,6 +16,11 @@ function setup(mutate: () => Promise<Response>) {
   vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => (init ? mutate() : Promise.resolve(reply(401)))))
   return renderHook(() => useCart(), { wrapper: CartProvider })
 }
+
+const row = (productId: string, quantity: number) => ({
+  productId, quantity, name: 'Server item', originalPrice: 1000, discountedPrice: 1000, discountPercent: 0, thumbnailImgUrl: null,
+})
+const cartReply = (rows: object[]) => new Response(JSON.stringify({ statusName: 'OK', message: null, data: rows }), { status: 200 })
 
 async function seeded() {
   let next = () => Promise.resolve(reply(201))
@@ -33,7 +39,43 @@ const failures: [string, () => Promise<Response>][] = [
 ]
 
 describe('CartProvider', () => {
-  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+  afterEach(() => { cleanup(); clearSession(); vi.unstubAllGlobals() })
+
+  it('moves guest items to the account after login and empties the view after logout', async () => {
+    let signedIn = false
+    const server = new Map<string, number>()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (!signedIn) return reply(401)
+      if (!init) return cartReply([...server].map(([id, quantity]) => row(id, quantity)))
+      const item = JSON.parse(String(init.body)) as { productId: string; quantity: number }
+      server.set(item.productId, (server.get(item.productId) ?? 0) + item.quantity)
+      return reply(201)
+    }))
+    const { result } = renderHook(() => useCart(), { wrapper: CartProvider })
+    await act(async () => { await result.current.add(first) })
+
+    signedIn = true
+    let moved: boolean | undefined
+    await act(async () => { moved = await result.current.syncSession() })
+    expect(moved).toBe(true)
+    expect(lines(result.current.state.items)).toEqual([[first.productId, 1]])
+    expect(result.current.state.items[0].name).toBe('Server item')
+
+    signedIn = false
+    await act(async () => { await result.current.syncSession() })
+    expect(result.current.state.items).toHaveLength(0)
+  })
+
+  it('does not report success when a signed-in session has expired', async () => {
+    markSession()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => (init ? reply(401) : cartReply([row(second.productId, 1)]))))
+    const { result } = renderHook(() => useCart(), { wrapper: CartProvider })
+    await waitFor(() => expect(result.current.state.items).toHaveLength(1))
+
+    let applied: boolean | undefined
+    await act(async () => { applied = await result.current.add(first) })
+    expect(applied).toBe(false)
+  })
 
   it.each([201, 401])('adds the item on %i', async (status) => {
     const { result } = setup(() => Promise.resolve(reply(status)))

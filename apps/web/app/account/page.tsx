@@ -8,7 +8,7 @@ import { Sentences } from '../../components/sentences'
 import { TierTrack } from '../../components/tier-track'
 import { ToastButton } from '../../components/toast-button'
 import { orderGroup } from '../../lib/order-state'
-import { getCurrentUser, getMyCoupons, getMyTier, getOrders } from '../../lib/server-fetch'
+import { admitted, getCurrentUser, getMyCoupons, getMyTier, getOrders } from '../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '마이페이지' }
 
@@ -27,7 +27,7 @@ const links = [
 
 export default async function AccountPage({ searchParams }: AccountPageProps) {
   const { expired } = await searchParams
-  const [user, tier, coupons, orders] = await Promise.all([getCurrentUser(), getMyTier(), getMyCoupons(), getOrders(0)])
+  const [user, tier, coupons, orders] = await admitted('/account', Promise.all([getCurrentUser(), getMyTier(), getMyCoupons(), getOrders(0)]))
 
   if (expired === '1') {
     return (

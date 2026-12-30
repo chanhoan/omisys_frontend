@@ -1,5 +1,4 @@
 import type { Coupon } from '@omi/api'
-import { catalogProducts } from '@omi/domain'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -10,7 +9,8 @@ import { ProductGrid } from '../components/product-grid'
 import { ProductGridSkeleton } from '../components/product-skeleton'
 import { ProductShowcase } from '../components/product-showcase'
 import { Sentences } from '../components/sentences'
-import { getCurrentUser, getEvents, getMyCoupons, getMyTier, getProducts } from '../lib/server-fetch'
+import { StateBlock } from '../components/state-block'
+import { getCurrentUser, getEvents, getMyCoupons, getMyTier, getProducts, unlessWaiting } from '../lib/server-fetch'
 
 const categories = [
   { title: '겨울 아우터', keyword: '아우터', alt: '겨울 아우터', src: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85' },
@@ -49,13 +49,10 @@ function couponAmountLabel(coupon: Coupon): string {
 
 export default async function HomePage() {
   const [productPage, user, tier, coupons, eventPage] = await Promise.all([
-    getProducts({ sort: 'newest', size: 4 }), getCurrentUser(), getMyTier(), getMyCoupons(), getEvents(0),
+    getProducts({ sort: 'newest', size: 4 }), unlessWaiting(getCurrentUser()), unlessWaiting(getMyTier()), unlessWaiting(getMyCoupons()), getEvents(0),
   ])
   const events = (eventPage?.content ?? []).filter((event) => !event.endAt || new Date(event.endAt) >= new Date()).slice(0, 2)
   const membershipTier = tier?.tier ?? user?.tier
-  const featuredProducts = productPage?.content.length
-    ? [...productPage.content, ...catalogProducts].filter((product, index, products) => products.findIndex((item) => item.productId === product.productId) === index).slice(0, 3)
-    : catalogProducts.slice(0, 3)
   const expiring = user ? findExpiringCoupon(coupons?.content ?? []) : null
   const listedProducts = productPage?.content ?? []
 
@@ -71,12 +68,16 @@ export default async function HomePage() {
       </Banner> : null}
     </section> : null}
 
-    <ProductShowcase membershipTier={user ? membershipTier : undefined} products={featuredProducts} />
+    <ProductShowcase membershipTier={user ? membershipTier : undefined} products={listedProducts} />
 
     <section className="section band-surface">
       <div className="section-heading"><div><h2>{user ? '이어서 보기.' : '새로 나온 제품.'}</h2></div><Link className="more-link" href="/shop">모두 보기 ›</Link></div>
       <Suspense fallback={<ProductGridSkeleton count={4} />}>
-        {listedProducts.length === 0 ? <ProductGridSkeleton count={4} />
+        {listedProducts.length === 0 ? <StateBlock
+          action={<Link className="button dark" href={productPage ? '/shop' : '/'}>{productPage ? '스토어 보기' : '다시 시도'}</Link>}
+          description={productPage ? '새 제품이 공개되면 이곳에 표시됩니다.' : '일시적인 오류입니다. 잠시 후 다시 시도해주세요.'}
+          title={productPage ? '아직 공개된 제품이 없습니다' : '제품을 불러오지 못했습니다'}
+        />
           : user ? <ContinueRail products={listedProducts} />
             : <ProductGrid products={listedProducts} />}
       </Suspense>

@@ -10,7 +10,7 @@ import { CouponIcon } from '../../../components/icons'
 import { StateBlock } from '../../../components/state-block'
 import { TierTrack } from '../../../components/tier-track'
 import { daysUntil, formatCouponDate } from '../../../lib/format'
-import { getCurrentUser, getMyCoupons, getMyPoints, getMyTier } from '../../../lib/server-fetch'
+import { admitted, getCurrentUser, getMyCoupons, getMyPoints, getMyTier } from '../../../lib/server-fetch'
 
 export const metadata: Metadata = { title: '쿠폰 · 포인트' }
 
@@ -31,7 +31,7 @@ function couponConditions(coupon: Coupon): string {
 
 export default async function BenefitsPage({ searchParams }: BenefitsPageProps) {
   const { coupon: couponTab } = await searchParams
-  const [tier, coupons, points, user] = await Promise.all([getMyTier(), getMyCoupons(0), getMyPoints(0), getCurrentUser()])
+  const [tier, coupons, points, user] = await admitted('/account/benefits', Promise.all([getMyTier(), getMyCoupons(0), getMyPoints(0), getCurrentUser()]))
 
   if (!user) {
     return (

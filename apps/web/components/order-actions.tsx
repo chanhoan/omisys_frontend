@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { sessionMutate } from '../lib/session'
 import { ConfirmDialog } from './confirm-dialog'
 import { Sentences } from './sentences'
 import { useToast } from './toast'
@@ -24,7 +25,7 @@ export function OrderActions({ orderId, orderNo, orderState }: OrderActionsProps
   async function handleCancel() {
     setPending(true)
     try {
-      const res = await fetch(`/api/orders/${orderId}/cancel`, { method: 'PATCH' })
+      const res = await sessionMutate(`/api/orders/${orderId}/cancel`, { method: 'PATCH' })
       const payload = await res.json() as { message?: string }
       if (!res.ok) throw new Error(payload.message ?? '주문을 취소하지 못했습니다.')
       show('주문이 취소되었습니다.')

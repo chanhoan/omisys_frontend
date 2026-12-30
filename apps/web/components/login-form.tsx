@@ -5,10 +5,15 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
+import { markSession } from '../lib/session'
+import { useCart } from './cart-provider'
 import { FormErrorBox } from './form-error-box'
+import { useToast } from './toast'
 
 export function LoginForm({ nextPath }: { nextPath?: string }) {
   const router = useRouter()
+  const { syncSession } = useCart()
+  const { show } = useToast()
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
 
@@ -33,11 +38,18 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
         body: JSON.stringify(parsed.data),
       })
       const payload = await response.json() as { message?: string }
-      if (!response.ok) throw new Error(payload.message || '이메일 또는 비밀번호가 올바르지 않습니다.')
-      router.replace(safeNextPath(nextPath))
-      router.refresh()
+      if (!response.ok) throw new Error(payload.message || '아이디 또는 비밀번호가 올바르지 않습니다.')
+      markSession()
+      if (!await syncSession()) {
+        show('일부 상품을 장바구니로 옮기지 못했습니다. 다시 담아주세요.')
+        router.replace('/cart')
+        router.refresh()
+        return
+      }
+      // 라우터는 비로그인 때 받은 `/checkout → /login` 을 기억하고 refresh 로도 버리지 않는다. 문서째 옮긴다.
+      window.location.replace(safeNextPath(nextPath))
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '이메일 또는 비밀번호가 올바르지 않습니다.')
+      setError(reason instanceof Error ? reason.message : '아이디 또는 비밀번호가 올바르지 않습니다.')
     } finally {
       setPending(false)
     }

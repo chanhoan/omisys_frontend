@@ -12,7 +12,7 @@ import { ReviewActions } from '../../../components/review-actions'
 import { ScrollReveal } from '../../../components/scroll-reveal'
 import { Sentences } from '../../../components/sentences'
 import { StateBlock } from '../../../components/state-block'
-import { getCurrentUser, getProduct, getReviews } from '../../../lib/server-fetch'
+import { getCurrentUser, getProduct, getReviews, unlessWaiting } from '../../../lib/server-fetch'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +39,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
   const { reviewPage: reviewPageParam } = await searchParams
   const requestedReviewPage = Number(reviewPageParam)
   const reviewPageNum = Number.isInteger(requestedReviewPage) && requestedReviewPage > 0 ? requestedReviewPage : 0
-  const [product, reviewPage, user] = await Promise.all([getProduct(productId), getReviews(productId, reviewPageNum), getCurrentUser()])
+  const [product, reviewPage, user] = await Promise.all([getProduct(productId), getReviews(productId, reviewPageNum), unlessWaiting(getCurrentUser())])
   if (!product) notFound()
 
   const reviews = reviewPage?.content ?? []
