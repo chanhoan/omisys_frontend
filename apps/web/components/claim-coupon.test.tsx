@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { eventCouponSchema } from '@omi/api'
+
 import { couponBlockedReason } from '../lib/coupon'
 import { clearSession, markSession } from '../lib/session'
 import { ClaimCoupon } from './claim-coupon'
@@ -42,10 +44,10 @@ describe('ClaimCoupon', () => {
     await pass(2000)
     expect(screen.getByRole('status')).not.toHaveTextContent('받았습니다')
     mine = () => box(1, 7)
-    await pass(1000)
+    await pass(2000)
     expect(screen.getByRole('status')).toHaveTextContent('쿠폰을 받았습니다.')
     expect(calls('/api/coupons/event/7')).toBe(1)
-    expect(calls('/api/coupons/me')).toBe(3)
+    expect(calls('/api/coupons/me')).toBe(2)
     expect(refresh).toHaveBeenCalled()
   })
 
@@ -123,7 +125,7 @@ describe('ClaimCoupon', () => {
 
   it('stops checking after leaving the page', async () => {
     const view = show(); claim()
-    await pass(1000)
+    await pass(2000)
     view.unmount()
     const polls = calls('/api/coupons/me')
     await pass(10_000)
@@ -140,6 +142,17 @@ describe('ClaimCoupon', () => {
 describe('couponBlockedReason', () => {
   const now = new Date('2026-12-30T12:00:00Z')
   const coupon = { couponId: 7, name: '쿠폰', discountType: 'PRICE', discountValue: 1000, remainingQuantity: 1, startDate: '2026-12-01T00:00:00Z', endDate: '2026-12-31T00:00:00Z' }
+  it('reads the backend response as documented', () => {
+    // SOURCE: omisys PR #53 의 응답 예시
+    const parsed = eventCouponSchema.parse({
+      couponId: 1, name: '신규 회원 쿠폰', discountType: 'PRICE', discountValue: 5000, minBuyPrice: 30000, maxDiscountPrice: null,
+      remainingQuantity: 97, startDate: '2026-12-30T01:00:00Z', endDate: '2027-01-29T01:00:00Z',
+    })
+    expect(couponBlockedReason(parsed, false, new Date('2026-12-30T00:59:59Z'))).toContain('아직')
+    expect(couponBlockedReason(parsed, false, new Date('2026-12-30T01:00:00Z'))).toBeNull()
+    expect(couponBlockedReason(parsed, false, new Date('2027-01-29T01:00:00Z'))).toContain('끝난')
+  })
+
   it.each([
     ['open', {}, false, null],
     ['owned', { remainingQuantity: 0 }, true, '이미 받은'],

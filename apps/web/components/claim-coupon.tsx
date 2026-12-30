@@ -9,8 +9,8 @@ import { MY_COUPONS_PATH } from '../lib/coupon'
 import { SessionExpiredError, sessionFetch } from '../lib/session'
 import { clearQueuedIntent } from './queue-intent-store'
 
-const CHECK_INTERVAL_MS = 1000
-const MAX_CHECKS = 10
+const CHECK_INTERVAL_MS = 2000
+const MAX_CHECKS = 5
 
 type View =
   | { kind: 'idle'; message?: string }
