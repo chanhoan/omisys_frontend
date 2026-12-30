@@ -1,5 +1,3 @@
-import type { Coupon } from '@omi/api'
-import { formatWon } from '@omi/domain'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -9,6 +7,7 @@ import { GateCard } from '../../../components/gate-card'
 import { CouponIcon } from '../../../components/icons'
 import { StateBlock } from '../../../components/state-block'
 import { TierTrack } from '../../../components/tier-track'
+import { couponAmount, couponConditions } from '../../../lib/coupon'
 import { daysUntil, formatCouponDate } from '../../../lib/format'
 import { admitted, getCurrentUser, getMyCoupons, getMyPoints, getMyTier } from '../../../lib/server-fetch'
 
@@ -17,17 +16,6 @@ export const metadata: Metadata = { title: '쿠폰 · 포인트' }
 interface BenefitsPageProps { searchParams: Promise<{ coupon?: string }> }
 
 const EXPIRING_SOON_DAYS = 7
-
-function couponAmount(coupon: Coupon): string {
-  return coupon.discountType === 'PERCENTAGE' ? `${coupon.discountValue}%` : formatWon(coupon.discountValue)
-}
-
-function couponConditions(coupon: Coupon): string {
-  const parts: string[] = []
-  if (coupon.minBuyPrice) parts.push(`${formatWon(coupon.minBuyPrice)} 이상`)
-  if (coupon.maxDiscountPrice) parts.push(`최대 ${formatWon(coupon.maxDiscountPrice)}`)
-  return parts.length > 0 ? parts.join(' · ') : '금액 조건 없음'
-}
 
 export default async function BenefitsPage({ searchParams }: BenefitsPageProps) {
   const { coupon: couponTab } = await searchParams
