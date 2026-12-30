@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
+import { adminDeliverySchema, adminOrderSchema, adminProductSchema } from './admin-contracts'
 import { signUpSchema } from './auth-contracts'
 import { KNOWN_SPEC_DEFECTS, compareShape, unwrapZod, type DriftReport } from './contract-drift'
 import {
@@ -98,6 +99,15 @@ describe('contract drift — 응답 계약', () => {
   it('delivery detail — DeliveryResponse.Get 이 deliveryDetailSchema 와 일치한다', () => {
     const { doc, schema } = envelopeOf('delivery', 'GET', '/api/deliveries/{deliveryId}')
     expectNoDrift('delivery detail', compareShape(deliveryDetailSchema, schema, doc))
+  })
+
+  it.each([
+    ['order', '/api/orders/all', adminOrderSchema],
+    ['delivery', '/api/deliveries/all', adminDeliverySchema],
+    ['product', '/api/products', adminProductSchema],
+  ] as const)('admin list — %s %s 의 항목이 계약과 일치한다', (service, path, contract) => {
+    const { doc, schema } = envelopeOf(service, 'GET', path)
+    expectNoDrift(path, compareShape(contract, unwrapPage(doc, schema), doc))
   })
 
   it('tracking — TrackingHistory 가 trackingHistorySchema 와 일치한다', () => {

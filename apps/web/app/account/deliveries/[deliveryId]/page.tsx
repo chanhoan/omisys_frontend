@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import { TruckIcon } from '../../../../components/icons'
 import { Sentences } from '../../../../components/sentences'
 import { StateBlock } from '../../../../components/state-block'
-import { deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../../lib/delivery-state'
+import { courierName, deliveryBadgeClass, deliveryGroup, deliveryStateLabel } from '../../../../lib/delivery-state'
 import { formatStamp } from '../../../../lib/format'
 import { admitted, getDelivery, getDeliveryTracking } from '../../../../lib/server-fetch'
 
@@ -37,7 +37,7 @@ export default async function DeliveryDetailPage({ params }: DeliveryDetailPageP
       {delivery.invoiceNumber ? (
         <div className="invoice-card" style={{ marginTop: 0 }}>
           <dl>
-            {delivery.courier ? <div><dt>택배사</dt><dd>{delivery.courier}</dd></div> : null}
+            {delivery.courier ? <div><dt>택배사</dt><dd>{courierName(delivery.courier)}</dd></div> : null}
             <div><dt>운송장 번호</dt><dd>{delivery.invoiceNumber}</dd></div>
             {delivery.recipient ? <div><dt>받는 분</dt><dd>{delivery.recipient}</dd></div> : null}
           </dl>

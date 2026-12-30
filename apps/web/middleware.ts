@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server'
 
-const PROTECTED_PREFIXES = ['/account', '/checkout']
+const PROTECTED_PREFIXES = ['/account', '/checkout', '/admin']
 // 결제사에서 돌아오는 요청에는 SameSite=Strict 쿠키가 실리지 않는다. 여기서 막으면 주문 정보를 잃는다.
 const PAYMENT_RETURN_PATH = '/checkout/result'
 
@@ -15,5 +15,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/account/:path*', '/checkout/:path*'],
+  matcher: ['/account/:path*', '/checkout/:path*', '/admin/:path*'],
 }

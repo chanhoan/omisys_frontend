@@ -46,3 +46,14 @@ export function orderBadgeClass(state: string): string {
   const group = orderGroup(state)
   return `status-badge status-${group ?? state.toLowerCase()}`
 }
+
+/** 관리자용. 고객 화면은 여러 상태를 한 그룹으로 접지만 관리자는 서버 상태를 그대로 구분해야 한다. */
+export const ORDER_STATE_NAMES: Readonly<Record<string, string>> = {
+  PENDING_PAYMENT: '결제 대기',
+  COMPLETED: '결제 완료',
+  READY_FOR_SHIPMENT: '배송 준비',
+  SHIPPING: '배송 중',
+  DELIVERED: '배송 완료',
+  PURCHASE_CONFIRMED: '구매 확정',
+  CANCELED: '주문 취소',
+}

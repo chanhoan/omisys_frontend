@@ -78,7 +78,7 @@ export async function unlessWaiting<T>(work: Promise<T | null>): Promise<T | nul
   }
 }
 
-async function serverGet<T>(
+export async function serverGet<T>(
   path: string,
   schema: z.ZodType<T>,
   options: { auth?: boolean; revalidate?: number } = {},
