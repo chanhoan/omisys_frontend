@@ -4,6 +4,7 @@ import { CartProvider } from '../components/cart-provider'
 import { SiteFooter } from '../components/site-footer'
 import { SiteHeader } from '../components/site-header'
 import { ToastProvider } from '../components/toast'
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './globals.css'
 
 export const metadata: Metadata = {
