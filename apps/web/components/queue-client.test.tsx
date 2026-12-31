@@ -136,6 +136,32 @@ describe('QueueClient', () => {
     window.location.hash = ''
   })
 
+  it('points to the order list when Back restores the page from the payment step', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(queueResponse(200, { state: 'READY', rank: null, retryAfterSeconds: null }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ statusName: 'CREATED', message: null, data: { orderId: 1, checkoutUrl: '#toss' } }), { status: 201 })))
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: false }))
+    expect(screen.getByText('주문을 처리하고 있습니다')).toBeVisible()
+
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }))
+    expect(screen.getByText('주문 결과를 확인하지 못했습니다')).toBeVisible()
+    expect(screen.getByRole('link', { name: '주문 내역 보기' })).toHaveAttribute('href', '/account/orders')
+    expect(fetch).toHaveBeenCalledTimes(2)
+    window.location.hash = ''
+  })
+
+  it('leaves a waiting queue alone when the page is restored', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(queueResponse(202, { state: 'WAITING', rank: 5, retryAfterSeconds: 30 })))
+    render(<QueueClient />)
+    await flushQueueRequest()
+
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }))
+    expect(screen.getByText('거의 다 왔습니다')).toBeVisible()
+  })
+
   it('keeps waiting with the same request when the replay is queued again', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(queueResponse(200, { state: 'READY', rank: null, retryAfterSeconds: null }))

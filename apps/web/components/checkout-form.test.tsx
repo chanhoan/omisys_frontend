@@ -10,12 +10,13 @@ import { clearQueuedIntent, getQueuedIntent } from './queue-intent-store'
 
 const clear = vi.fn(async () => {})
 const push = vi.fn()
+const syncSession = vi.fn(async () => true)
 const cartState = {
   items: [{ productId: '4c3b9b32-6a4a-4b61-a7a0-83f4c62b1e2a', name: 'Shirt', discountedPrice: 100_000, quantity: 1 }],
 }
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
-vi.mock('./cart-provider', () => ({ useCart: () => ({ state: cartState, clear }) }))
+vi.mock('./cart-provider', () => ({ useCart: () => ({ state: cartState, clear, syncSession }) }))
 
 const ADDRESS = { id: 1, recipient: 'Kim', phoneNumber: '010-0000-0000', zipcode: '12345', address: 'Seoul' }
 const PERCENT_COUPON = {
@@ -46,10 +47,13 @@ function stubFetch(order: () => Response, tagsOf: (productId: string) => string[
 
 const orderCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/orders') as [string, RequestInit][]
 
+const restore = (persisted: boolean) => fireEvent(window, Object.assign(new Event('pageshow'), { persisted }))
+
 describe('CheckoutForm', () => {
   beforeEach(() => {
     clear.mockClear()
     push.mockClear()
+    syncSession.mockClear()
     clearQueuedIntent()
     vi.stubGlobal('fetch', vi.fn(async () => response({ statusName: 'OK', message: null, data: { orderId: 9 } })))
     vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'request-key') })
@@ -220,5 +224,35 @@ describe('CheckoutForm', () => {
 
     expect(screen.getByRole('textbox', { name: '사용할 포인트' })).toHaveValue('2000')
     expect(screen.getByText(/이 주문에 최대/)).toHaveTextContent('2,000 P')
+  })
+
+  it('unlocks the form as a new order when Back restores the page from the payment step', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { origin: 'https://omi.test', assign })
+    vi.stubGlobal('crypto', { randomUUID: vi.fn().mockReturnValueOnce('first-key').mockReturnValueOnce('second-key') })
+    vi.stubGlobal('fetch', vi.fn(async () => response({
+      statusName: 'OK', message: null, data: { orderId: 9, checkoutUrl: 'https://pay.toss.im/x' },
+    })))
+    render(<CheckoutForm addresses={[ADDRESS]} availablePoints={0} coupons={[]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /결제하기/ }))
+    await waitFor(() => expect(assign).toHaveBeenCalledOnce())
+
+    restore(false)
+    expect(screen.getByRole('button', { name: '주문 처리 중…' })).toBeDisabled()
+    expect(syncSession).not.toHaveBeenCalled()
+
+    restore(true)
+    expect(syncSession).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: /결제하기/ }))
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(2))
+    expect(orderCalls()[1][1].headers).toMatchObject({ 'Idempotency-Key': 'second-key' })
+  })
+
+  it('stops listening for page restores once unmounted', () => {
+    render(<CheckoutForm addresses={[ADDRESS]} availablePoints={0} coupons={[]} />).unmount()
+    restore(true)
+
+    expect(syncSession).not.toHaveBeenCalled()
   })
 })
