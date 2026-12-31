@@ -209,6 +209,51 @@ describe('CheckoutForm', () => {
     cartState.items = items
   })
 
+  describe('shipping fee', () => {
+    const items = cartState.items
+    const priced = (discountedPrice: number) => { cartState.items = [{ ...items[0], discountedPrice }] }
+    const shippingRow = () => screen.getByText('배송비').parentElement
+    const fixedCoupon = { ...PERCENT_COUPON, discountType: 'FIXED', discountValue: 5_000, minBuyPrice: null, maxDiscountPrice: null }
+
+    afterEach(() => { cartState.items = items })
+
+    it.each([
+      [19_999, '₩3,000', '₩22,999'],
+      [20_000, '무료', '₩20,000'],
+    ])('adds it to the total of a %i won order', (price, fee, total) => {
+      priced(price)
+      render(<CheckoutForm addresses={[ADDRESS]} availablePoints={0} coupons={[]} />)
+
+      expect(shippingRow()).toHaveTextContent(`배송비${fee}`)
+      expect(screen.getByRole('button', { name: `${total} 결제하기` })).toBeEnabled()
+    })
+
+    it('judges free shipping on the product amount before the coupon', async () => {
+      priced(22_000)
+      stubFetch(() => response({}))
+      render(<CheckoutForm addresses={[ADDRESS]} availablePoints={0} coupons={[fixedCoupon]} />)
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: /10% coupon/i })).toBeEnabled())
+      fireEvent.click(screen.getByRole('radio', { name: /10% coupon/i }))
+
+      expect(shippingRow()).toHaveTextContent('배송비무료')
+      expect(screen.getByRole('button', { name: '₩17,000 결제하기' })).toBeEnabled()
+    })
+
+    it('lets points cover the fee while the coupon stays on the product amount', async () => {
+      priced(10_000)
+      stubFetch(() => response({}))
+      render(<CheckoutForm addresses={[ADDRESS]} availablePoints={50_000} coupons={[{ ...PERCENT_COUPON, minBuyPrice: null }]} />)
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: /10% coupon/i })).toBeEnabled())
+      fireEvent.click(screen.getByRole('radio', { name: /10% coupon/i }))
+      fireEvent.click(screen.getByRole('button', { name: '전액 사용' }))
+
+      expect(screen.getByRole('textbox', { name: '사용할 포인트' })).toHaveValue('12000')
+      expect(screen.getByRole('button', { name: '₩0 결제하기' })).toBeEnabled()
+    })
+  })
+
   it('lets a shopper return to no coupon and apply all usable points', async () => {
     stubFetch(() => response({}))
     render(<CheckoutForm addresses={[ADDRESS]} availablePoints={2_000} coupons={[PERCENT_COUPON]} />)

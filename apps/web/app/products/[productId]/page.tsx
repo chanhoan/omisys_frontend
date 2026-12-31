@@ -1,4 +1,4 @@
-import { formatDate, formatWon, getPurchaseLimit } from '@omi/domain'
+import { formatDate, formatWon, FREE_SHIPPING_THRESHOLD, getPurchaseLimit, SHIPPING_FEE } from '@omi/domain'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -100,7 +100,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
         )}
         <div className="pdp-notes">
           <details open><summary>소재 및 관리<span /></summary><p>{product.description}</p></details>
-          <details><summary>배송 및 반품<span /></summary><p>{formatWon(50000)} 이상 무료배송. 영업일 기준 2~4일 소요. 미착용 제품은 수령 후 14일 내 반품 가능합니다.</p></details>
+          <details><summary>배송 및 반품<span /></summary><p>{formatWon(FREE_SHIPPING_THRESHOLD)} 이상 무료배송, 미만은 {formatWon(SHIPPING_FEE)}. 영업일 기준 2~4일 소요. 미착용 제품은 수령 후 14일 내 반품 가능합니다.</p></details>
           <details><summary>사이즈 가이드<span /></summary><p>표기 사이즈는 {product.size} 기준입니다. 어깨가 넓은 편이면 한 사이즈 업을 권장합니다.</p></details>
         </div>
       </aside>

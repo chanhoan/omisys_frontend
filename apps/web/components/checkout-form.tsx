@@ -1,7 +1,7 @@
 'use client'
 
 import { apiResponseSchema, productDetailSchema, queueApiResponseSchema, type Address, type Coupon } from '@omi/api'
-import { type CartItemView, formatDate, formatWon } from '@omi/domain'
+import { type CartItemView, formatDate, formatWon, getShippingFee } from '@omi/domain'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -20,7 +20,6 @@ interface CheckoutFormProps {
   coupons: Coupon[]
 }
 
-const DELIVERY_FREE_THRESHOLD = 50_000
 const PAY_METHODS = ['토스'] as const
 // 주문 서비스는 이 태그가 있는 상품에만 쿠폰을 받는다.
 // SOURCE: ../omisys OrderCreateService.java validateUseCoupon
@@ -83,8 +82,8 @@ export function getCouponIneligibility(coupon: Coupon, subtotal: number, now = n
   return null
 }
 
-export function getPointLimit(availablePoints: number, subtotalAfterCoupon: number): number {
-  return Math.max(0, Math.min(availablePoints, subtotalAfterCoupon))
+export function getPointLimit(availablePoints: number, payableAfterCoupon: number): number {
+  return Math.max(0, Math.min(availablePoints, payableAfterCoupon))
 }
 
 function couponConditions(coupon: Coupon): string {
@@ -138,11 +137,11 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
   const couponDiscount = selectedCoupon != null && selectedCouponIneligibility == null
     ? getCouponDiscount(selectedCoupon, couponBase)
     : 0
-  const pointLimit = getPointLimit(availablePoints, subtotal - couponDiscount)
+  const shippingFee = getShippingFee(subtotal)
+  const pointLimit = getPointLimit(availablePoints, subtotal + shippingFee - couponDiscount)
   const requestedPoints = Number.parseInt(pointInput.replaceAll(',', ''), 10)
   const pointPrice = Number.isFinite(requestedPoints) ? Math.min(Math.max(requestedPoints, 0), pointLimit) : 0
-  const deliveryIsFree = subtotal >= DELIVERY_FREE_THRESHOLD
-  const total = Math.max(0, subtotal - couponDiscount - pointPrice)
+  const total = Math.max(0, subtotal + shippingFee - couponDiscount - pointPrice)
   const hasAddress = addresses.length > 0
 
   if (state.items.length === 0) {
@@ -339,7 +338,7 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
       <aside className="checkout-summary">
         <p className="eyebrow">ORDER TOTAL</p>
         <div className="summary-row"><span>상품 금액</span><strong>{formatWon(subtotal)}</strong></div>
-        <div className="summary-row"><span>배송비</span><span>{deliveryIsFree ? '무료' : '결제 단계에서 확정'}</span></div>
+        <div className="summary-row"><span>배송비</span><span>{shippingFee === 0 ? '무료' : formatWon(shippingFee)}</span></div>
         {couponDiscount > 0 ? <div className="summary-row discount-row"><span>쿠폰 할인</span><span>−{formatWon(couponDiscount)}</span></div> : null}
         {pointPrice > 0 ? <div className="summary-row discount-row"><span>포인트 사용</span><span>−{formatWon(pointPrice)}</span></div> : null}
         <div className="summary-row summary-total"><span>결제 금액</span><strong>{formatWon(total)}</strong></div>

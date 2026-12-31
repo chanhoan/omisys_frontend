@@ -1,6 +1,6 @@
 'use client'
 
-import { type CartItemView, formatWon, getPurchaseLimit } from '@omi/domain'
+import { type CartItemView, FREE_SHIPPING_THRESHOLD, formatWon, getPurchaseLimit, getShippingFee, SHIPPING_FEE } from '@omi/domain'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -10,7 +10,6 @@ import { BagIcon, WarningTriangleIcon } from '../../components/icons'
 import { Sentences } from '../../components/sentences'
 import { useToast } from '../../components/toast'
 
-const FREE_SHIPPING_THRESHOLD = 50_000
 const soldoutSentences = ['품절된 제품이 있습니다.', '주문하려면 해당 제품을 삭제해주세요.'] as const
 
 export default function CartPage() {
@@ -37,6 +36,8 @@ export default function CartPage() {
   const originalTotal = state.items.reduce((sum, item) => sum + item.originalPrice * item.quantity, 0)
   const discount = originalTotal - subtotal
   const soldoutCount = state.items.filter((item) => item.soldout).length
+  const shippingFee = getShippingFee(subtotal)
+  const total = subtotal + shippingFee
 
   return (
     <section className="cart-page section">
@@ -89,17 +90,17 @@ export default function CartPage() {
               <p className="eyebrow">ORDER SUMMARY</p>
               <div><span>상품 금액</span><strong>{formatWon(originalTotal)}</strong></div>
               {discount > 0 ? <div><span>할인</span><span>−{formatWon(discount)}</span></div> : null}
-              <div><span>배송비</span><span>{subtotal >= FREE_SHIPPING_THRESHOLD ? '무료' : '결제 단계에서 계산'}</span></div>
+              <div><span>배송비</span><span>{shippingFee === 0 ? '무료' : formatWon(shippingFee)}</span></div>
               <div style={{ borderBottom: 0, paddingTop: 16, fontWeight: 600 }}>
                 <span>결제 예정</span>
-                <strong style={{ fontSize: 21, letterSpacing: '-.035em' }}>{formatWon(subtotal)}</strong>
+                <strong style={{ fontSize: 21, letterSpacing: '-.035em' }}>{formatWon(total)}</strong>
               </div>
-              <p className="summary-note">{formatWon(FREE_SHIPPING_THRESHOLD)} 이상 무료배송. 쿠폰과 포인트는 다음 단계에서 적용합니다.</p>
+              <p className="summary-note">{formatWon(FREE_SHIPPING_THRESHOLD)} 이상 무료배송, 미만은 {formatWon(SHIPPING_FEE)}. 쿠폰과 포인트는 다음 단계에서 적용합니다.</p>
               <Link className="button dark full summary-order" href="/checkout">주문하기</Link>
             </aside>
           </div>
           <div className="order-bar">
-            <p><span>결제 예정</span><strong>{formatWon(subtotal)}</strong></p>
+            <p><span>결제 예정</span><strong>{formatWon(total)}</strong></p>
             <Link className="button dark" href="/checkout">주문하기</Link>
           </div>
         </>
