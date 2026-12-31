@@ -64,16 +64,16 @@ export default async function HomePage() {
   return <>
     {user ? <section className="section home-benefits" style={{ paddingBottom: 0 }}>
       <div className="benefits-summary" style={{ margin: 0 }}>
-        <div className="benefit-stat"><span>등급</span><strong>{membershipTier ?? 'MEMBER'}</strong></div>
+        <div className="benefit-stat"><span>등급</span><strong>{membershipTier ?? '-'}</strong></div>
         <div className="benefit-stat"><span>포인트</span><strong>{(user.point ?? 0).toLocaleString('ko-KR')} P</strong></div>
         <div className="benefit-stat"><span>사용 가능 쿠폰</span><strong>{coupons?.totalElements ?? 0}</strong></div>
       </div>
       {expiring ? <Banner style={{ marginTop: 16 }} tone="info">
-        {membershipTier ?? 'MEMBER'} 등급 전용 <b>{couponAmountLabel(expiring.coupon)}</b>이 {expiring.daysLeft}일 후 만료됩니다.
+        <b>{couponAmountLabel(expiring.coupon)}</b>이 {expiring.daysLeft === 0 ? '오늘' : `${expiring.daysLeft}일 후`} 만료됩니다.
       </Banner> : null}
     </section> : null}
 
-    <ProductShowcase membershipTier={user ? membershipTier : undefined} products={listedProducts} />
+    <ProductShowcase products={listedProducts} />
 
     <section className="section band-surface">
       <div className="section-heading"><div><h2>{user ? '이어서 보기.' : '새로 나온 제품.'}</h2></div><Link className="more-link" href="/shop">모두 보기 ›</Link></div>

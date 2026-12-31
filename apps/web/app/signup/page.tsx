@@ -5,7 +5,7 @@ import { SignupForm } from '../../components/signup-form'
 
 export const metadata: Metadata = { title: '회원가입' }
 
-const sentences = ['가입 즉시 15% 쿠폰.', '구매할수록 적립률이 오릅니다.'] as const
+const sentences = ['가입하면 이벤트 쿠폰을 받고 주문할 수 있습니다.'] as const
 
 interface SignupPageProps { searchParams: Promise<{ next?: string }> }
 

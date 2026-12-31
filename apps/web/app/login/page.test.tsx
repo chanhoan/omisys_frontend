@@ -22,8 +22,9 @@ describe('LoginPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('가입이 끝났습니다.로그인해 주세요.')
   })
 
-  it('shows no notice on an ordinary visit', async () => {
+  it('shows no notice or tier perk on an ordinary visit', async () => {
     await show({})
     expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByText(/GOLD|선공개/)).toBeNull()
   })
 })

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: '로그인' }
 
 interface LoginPageProps { searchParams: Promise<{ next?: string; joined?: string }> }
 
-const sentences = ['주문과 혜택을 한곳에서.', 'GOLD부터는 신규 드롭 선공개.'] as const
+const sentences = ['주문과 혜택을 한곳에서.'] as const
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { next, joined } = await searchParams

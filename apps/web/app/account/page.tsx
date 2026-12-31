@@ -5,7 +5,6 @@ import { GateCard } from '../../components/gate-card'
 import { LockIcon } from '../../components/icons'
 import { LogoutButton } from '../../components/logout-button'
 import { Sentences } from '../../components/sentences'
-import { TierTrack } from '../../components/tier-track'
 import { ToastButton } from '../../components/toast-button'
 import { isAdminRole } from '../../lib/admin-fetch'
 import { orderGroup } from '../../lib/order-state'
@@ -20,7 +19,7 @@ const expiredSentences = ['보안을 위해 일정 시간이 지나면 자동으
 const links = [
   { key: 'ORDERS', title: '주문 내역', description: '주문 상태 확인, 취소, 재구매', href: '/account/orders' },
   { key: 'DELIVERIES', title: '배송 조회', description: '운송장 추적과 수령 확인', href: '/account/deliveries' },
-  { key: 'BENEFITS', title: '쿠폰 · 포인트', description: '보유 쿠폰과 적립 내역', href: '/account/benefits' },
+  { key: 'BENEFITS', title: '쿠폰 · 포인트', description: '보유 쿠폰과 포인트 내역', href: '/account/benefits' },
   { key: 'ADDRESSES', title: '배송지 관리', description: '기본 배송지 설정과 수정', href: '/account/addresses' },
   { key: 'REVIEWS', title: '내 리뷰', description: '작성한 리뷰 확인과 수정', href: '/account/orders' },
   { key: 'SUPPORT', title: '고객지원', description: '문의, 반품, 자주 묻는 질문', href: '/support' },
@@ -56,7 +55,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   }
 
   const displayName = user.nickname ?? user.username
-  const membershipTier = tier?.tier ?? user.tier ?? 'SILVER'
+  const membershipTier = tier?.tier ?? user.tier
   const openOrders = (orders?.content ?? []).filter((order) => {
     const group = orderGroup(order.orderState)
     return group !== null && group !== 'delivered' && group !== 'confirmed' && group !== 'cancelled'
@@ -71,7 +70,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           <span aria-hidden="true" className="account-avatar">{displayName.slice(0, 1)}</span>
           <div>
             <b>{displayName}</b>
-            <span className="account-tier">{membershipTier} 등급{user.email ? ` · ${user.email}` : ''}</span>
+            <span className="account-tier">{[membershipTier && `${membershipTier} 등급`, user.email].filter(Boolean).join(' · ')}</span>
           </div>
           <Link className="button ghost small" href="/account/addresses" style={{ marginLeft: 'auto' }}>배송지 관리</Link>
         </div>
@@ -82,8 +81,6 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
         <div className="benefit-stat"><span>사용 가능 쿠폰</span><strong>{coupons?.totalElements ?? 0}장</strong></div>
         <div className="benefit-stat"><span>진행 중 주문</span><strong>{openOrders}건</strong></div>
       </div>
-
-      <TierTrack note="등급은 최근 구매 이력을 기준으로 매월 1일 갱신됩니다." tier={membershipTier} />
 
       <div className="account-grid">
         {links.map((link) => (

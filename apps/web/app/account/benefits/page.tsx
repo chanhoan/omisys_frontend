@@ -6,7 +6,6 @@ import { ChipFilter } from '../../../components/chip-filter'
 import { GateCard } from '../../../components/gate-card'
 import { CouponIcon } from '../../../components/icons'
 import { StateBlock } from '../../../components/state-block'
-import { TierTrack } from '../../../components/tier-track'
 import { couponAmount, couponConditions } from '../../../lib/coupon'
 import { daysUntil, formatCouponDate } from '../../../lib/format'
 import { admitted, getCurrentUser, getMyCoupons, getMyPoints, getMyTier } from '../../../lib/server-fetch'
@@ -38,7 +37,7 @@ export default async function BenefitsPage({ searchParams }: BenefitsPageProps) 
   const usable = allCoupons.filter((item) => !expired.includes(item))
   const activeTab = couponTab === 'expired' ? 'expired' : 'usable'
   const visibleCoupons = activeTab === 'expired' ? expired : usable
-  const membershipTier = tier?.tier ?? user.tier ?? 'SILVER'
+  const membershipTier = tier?.tier ?? user.tier ?? '-'
   const pointRows = points?.content ?? []
 
   return (
@@ -51,8 +50,6 @@ export default async function BenefitsPage({ searchParams }: BenefitsPageProps) 
         <div className="benefit-stat"><span>사용 가능 쿠폰</span><strong>{usable.length}장</strong></div>
         <div className="benefit-stat"><span>등급</span><strong>{membershipTier}</strong></div>
       </div>
-
-      <TierTrack tier={membershipTier} />
 
       <div className="section-heading compact"><h2>쿠폰</h2></div>
       <Suspense fallback={null}>
@@ -98,7 +95,7 @@ export default async function BenefitsPage({ searchParams }: BenefitsPageProps) 
 
       <div className="section-heading compact"><h2>포인트 내역</h2></div>
       {pointRows.length === 0 ? (
-        <StateBlock description="구매하거나 리뷰를 남기면 포인트가 적립됩니다." icon={<CouponIcon />} title="포인트 내역이 없습니다" />
+        <StateBlock description="포인트를 쓰거나 돌려받으면 이곳에 표시됩니다." icon={<CouponIcon />} title="포인트 내역이 없습니다" />
       ) : (
         <ul className="point-list">
           {pointRows.map((entry) => (

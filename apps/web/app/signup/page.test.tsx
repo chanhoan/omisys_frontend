@@ -15,4 +15,10 @@ describe('SignupPage', () => {
     render(await SignupPage({ searchParams: Promise.resolve({ next: '/checkout' }) }))
     expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=%2Fcheckout')
   })
+
+  it('promises only perks the server offers', async () => {
+    render(await SignupPage({ searchParams: Promise.resolve({}) }))
+    expect(screen.getByText('가입하면 이벤트 쿠폰을 받고 주문할 수 있습니다.')).toBeVisible()
+    expect(screen.queryByText(/15%|적립/)).toBeNull()
+  })
 })
