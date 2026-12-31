@@ -10,7 +10,7 @@ interface ProductShowcaseProps {
   membershipTier?: string
 }
 
-const guestSentences = ['형태는 유지하고 움직임은 방해하지 않는 소재.', '이번 시즌 24피스를 먼저 만나보세요.'] as const
+const guestSentences = ['형태는 유지하고 움직임은 방해하지 않는 소재.', '이번 시즌 신상품을 먼저 만나보세요.'] as const
 
 export function ProductShowcase({ products, membershipTier }: ProductShowcaseProps) {
   const hero = products[0]
