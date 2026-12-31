@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: 'Search' }
 
 interface SearchPageProps { searchParams: Promise<{ keyword?: string; page?: string }> }
 
-const suggestedTerms = ['니트', '아우터', '와이드 팬츠', '아이보리', '드롭 04', '액세서리']
-const emptyResultTerms = ['아우터', '자켓', '코트']
+const suggestedTerms = ['니트', '원피스', '백팩', '와이드 팬츠', '아이보리', '블랙']
+const emptyResultTerms = ['니트', '원피스', '블랙']
 const emptySentences = ['철자를 확인하거나 더 짧은 단어로 검색해보세요.', '추천 검색어로도 둘러볼 수 있습니다.'] as const
 const errorSentences = ['일시적인 오류입니다. 잠시 후 다시 시도해주세요.', '문제가 계속되면 고객지원으로 알려주세요.'] as const
 
