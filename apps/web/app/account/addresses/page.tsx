@@ -16,7 +16,7 @@ export default async function AddressesPage() {
     return (
       <section className="account-section section" style={{ paddingTop: 48 }}>
         <GateCard
-          action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/account/addresses">로그인</Link><Link className="button ghost" href="/signup">회원가입</Link></div>}
+          action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/account/addresses">로그인</Link><Link className="button ghost" href="/signup?next=/account/addresses">회원가입</Link></div>}
           description="배송지는 로그인 후 계정별로 관리합니다."
           title="로그인이 필요합니다"
         />

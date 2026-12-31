@@ -63,7 +63,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       <label>아이디<input aria-invalid={invalid} autoComplete="username" disabled={pending} name="username" placeholder="영문·숫자 4~10자" required /></label>
       <label>비밀번호<input aria-invalid={invalid} autoComplete="current-password" disabled={pending} name="password" placeholder="8자 이상" required type="password" /></label>
       <button className="button dark full" disabled={pending} type="submit">{pending ? '로그인 중…' : '로그인'}</button>
-      <p className="auth-switch">계정이 없으신가요? <Link href="/signup">회원가입</Link></p>
+      <p className="auth-switch">계정이 없으신가요? <Link href={nextPath ? `/signup?next=${encodeURIComponent(nextPath)}` : '/signup'}>회원가입</Link></p>
     </form>
   )
 }

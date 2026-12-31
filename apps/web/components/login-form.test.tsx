@@ -47,6 +47,16 @@ describe('session boundary', () => {
     expect(sessionIssuedAt()).toBeNull()
   })
 
+  it('carries the return address to the signup page', () => {
+    render(<LoginForm nextPath="/products/x?reviewPage=1&a=2" />)
+    expect(screen.getByRole('link', { name: '회원가입' })).toHaveAttribute('href', '/signup?next=%2Fproducts%2Fx%3FreviewPage%3D1%26a%3D2')
+  })
+
+  it('links to the plain signup page without a return address', () => {
+    render(<LoginForm />)
+    expect(screen.getByRole('link', { name: '회원가입' })).toHaveAttribute('href', '/signup')
+  })
+
   it('forgets the session and resyncs the cart on logout', async () => {
     markSession()
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })))

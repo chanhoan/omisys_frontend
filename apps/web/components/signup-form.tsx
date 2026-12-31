@@ -7,7 +7,7 @@ import { type FormEvent, useState } from 'react'
 
 import { FormErrorBox } from './form-error-box'
 
-export function SignupForm() {
+export function SignupForm({ nextPath }: { nextPath?: string }) {
   const router = useRouter()
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
@@ -37,7 +37,9 @@ export function SignupForm() {
       })
       const payload = await response.json() as { message?: string }
       if (!response.ok) throw new Error(payload.message || '가입하지 못했습니다.')
-      router.replace('/login')
+      const query = new URLSearchParams({ joined: '1' })
+      if (nextPath) query.set('next', nextPath)
+      router.replace(`/login?${query}`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '가입하지 못했습니다.')
     } finally {
@@ -64,7 +66,7 @@ export function SignupForm() {
         <span className="field-hint">영문·숫자를 포함해 8자 이상 입력해주세요.</span>
       </label>
       <button className="button dark full" disabled={pending} type="submit">{pending ? '가입 중…' : '가입하기'}</button>
-      <p className="auth-switch">이미 계정이 있으신가요? <Link href="/login">로그인</Link></p>
+      <p className="auth-switch">이미 계정이 있으신가요? <Link href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'}>로그인</Link></p>
     </form>
   )
 }

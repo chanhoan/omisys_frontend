@@ -30,7 +30,7 @@ export default async function PreorderPage({ searchParams }: PreorderPageProps) 
     return <section className="listing-page section">
       <div className="listing-title"><div><p className="eyebrow">PRE-ORDER</p><h1>사전예약.</h1></div></div>
       <GateCard
-        action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/preorder">로그인</Link><Link className="button ghost" href="/signup">회원가입</Link></div>}
+        action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/preorder">로그인</Link><Link className="button ghost" href="/signup?next=/preorder">회원가입</Link></div>}
         description={<Sentences sentences={gateSentences} />}
         title="로그인이 필요합니다"
       />

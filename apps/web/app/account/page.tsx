@@ -47,7 +47,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
     return (
       <section className="account-page section" style={{ paddingTop: 48 }}>
         <GateCard
-          action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/account">로그인</Link><Link className="button ghost" href="/signup">회원가입</Link></div>}
+          action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/account">로그인</Link><Link className="button ghost" href="/signup?next=/account">회원가입</Link></div>}
           description="주문 내역과 혜택은 회원 계정에서 확인할 수 있습니다."
           title="로그인이 필요합니다"
         />

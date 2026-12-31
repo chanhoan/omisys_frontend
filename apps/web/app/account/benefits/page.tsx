@@ -25,7 +25,7 @@ export default async function BenefitsPage({ searchParams }: BenefitsPageProps) 
     return (
       <section className="account-section section" style={{ paddingTop: 48 }}>
         <GateCard
-          action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/account/benefits">로그인</Link><Link className="button ghost" href="/signup">회원가입</Link></div>}
+          action={<div className="form-actions" style={{ justifyContent: 'center' }}><Link className="button dark" href="/login?next=/account/benefits">로그인</Link><Link className="button ghost" href="/signup?next=/account/benefits">회원가입</Link></div>}
           description="쿠폰, 포인트, 회원 등급은 로그인 후 계정별로 조회합니다."
           title="로그인이 필요합니다"
         />

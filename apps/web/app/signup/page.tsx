@@ -7,7 +7,11 @@ export const metadata: Metadata = { title: '회원가입' }
 
 const sentences = ['가입 즉시 15% 쿠폰.', '구매할수록 적립률이 오릅니다.'] as const
 
-export default function SignupPage() {
+interface SignupPageProps { searchParams: Promise<{ next?: string }> }
+
+export default async function SignupPage({ searchParams }: SignupPageProps) {
+  const { next } = await searchParams
+
   return (
     <section className="auth-page section">
       <div>
@@ -15,7 +19,7 @@ export default function SignupPage() {
         <h1>OMI를<br />시작하세요.</h1>
         <p><Sentences sentences={sentences} /></p>
       </div>
-      <SignupForm />
+      <SignupForm nextPath={next} />
     </section>
   )
 }
