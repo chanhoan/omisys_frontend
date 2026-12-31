@@ -15,7 +15,9 @@ const RETRY_MS = 2000
 const MAX_ATTEMPTS = 6
 
 const confirmedSentences = ['결제가 확인되었습니다.', '배송 상태는 주문 상세에서 볼 수 있습니다.'] as const
-const failSentences = ['결제가 취소되었거나 승인되지 않았습니다.', '주문 후 30분 안에는 다시 결제할 수 있습니다.'] as const
+const failSentences = ['결제가 취소되었거나 승인되지 않았습니다.'] as const
+const retrySentences = [...failSentences, '주문 후 30분 안에는 다시 결제할 수 있습니다.'] as const
+const cancelledSentences = ['이 주문은 결제할 수 없습니다.', '사용한 쿠폰과 포인트는 돌려드립니다.'] as const
 const checkingSentences = ['결제사 응답을 확인하는 중입니다.', '이 화면을 닫지 말아주세요.'] as const
 const delayedSentences = ['결제 확인이 늦어지고 있습니다.', '다시 결제하지 말고 주문 내역에서 상태를 확인해주세요.'] as const
 
@@ -42,6 +44,7 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
   const returnedOk = status === 'success' && validOrderId !== null
   const [order, setOrder] = useState<OrderDetail | null>(null)
   const [gaveUp, setGaveUp] = useState(false)
+  const [looked, setLooked] = useState(false)
 
   useEffect(() => {
     if (validOrderId === null) return
@@ -52,6 +55,7 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
       const found = await readOrder(validOrderId as number)
       if (cancelled) return
       if (found) setOrder(found)
+      setLooked(true)
       const foundGroup = found ? orderGroup(found.orderState) : null
       const settled = foundGroup !== null && foundGroup !== 'pending'
       if (settled || !returnedOk) return
@@ -67,7 +71,25 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
   const confirmed = order !== null && group !== null && group !== 'pending' && group !== 'cancelled'
   const orderHref = validOrderId === null ? '/account/orders' : `/account/orders/${validOrderId}`
 
-  if (returnedOk && !confirmed && group !== 'cancelled') {
+  if (order !== null && group === 'cancelled') {
+    return (
+      <section aria-live="polite" className="result-page">
+        <div className="result-mark is-fail"><CloseIcon /></div>
+        <h1>취소된 주문입니다</h1>
+        <p><Sentences sentences={cancelledSentences} /></p>
+        <dl className="result-card">
+          <div><dt>주문번호</dt><dd>#{order.orderNo ?? order.orderId}</dd></div>
+          <div><dt>주문 상태</dt><dd><span className={orderBadgeClass(order.orderState)}>{orderStateLabel(order.orderState)}</span></dd></div>
+        </dl>
+        <div className="result-actions">
+          <Link className="button dark" href="/shop">스토어 보기</Link>
+          <Link className="button ghost" href={orderHref}>주문 상세 보기</Link>
+        </div>
+      </section>
+    )
+  }
+
+  if (returnedOk && !confirmed) {
     return (
       <section aria-live="polite" className="result-page">
         {gaveUp ? <div className="state-icon" style={{ margin: '0 auto 20px' }}><InfoIcon /></div> : <div className="app-spinner" style={{ margin: '0 auto 22px' }} />}
@@ -102,11 +124,14 @@ export function CheckoutResult({ status, orderId, reason }: CheckoutResultProps)
     )
   }
 
+  // 이미 취소된 주문에 재결제를 안내하지 않도록, 조회가 끝나기 전에는 말하지 않는다.
+  const canRetry = validOrderId === null || group === 'pending' || (looked && order === null)
+
   return (
     <section aria-live="polite" className="result-page">
       <div className="result-mark is-fail"><CloseIcon /></div>
       <h1>결제가 완료되지 않았습니다</h1>
-      <p><Sentences sentences={failSentences} /></p>
+      <p><Sentences sentences={canRetry ? retrySentences : failSentences} /></p>
       <dl className="result-card">
         {orderId ? <div><dt>주문번호</dt><dd>#{order?.orderNo ?? orderId}</dd></div> : null}
         <div><dt>상태</dt><dd><span className="status-badge status-failed">결제 실패</span></dd></div>

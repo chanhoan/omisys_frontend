@@ -9,6 +9,7 @@ import { sessionMutate } from '../lib/session'
 import { ConfirmDialog } from './confirm-dialog'
 import { Sentences } from './sentences'
 import { useToast } from './toast'
+import { usePageRestore } from './use-page-restore'
 
 const PAY_FAILURE = '결제 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.'
 
@@ -17,6 +18,11 @@ export function PayOrderButton({ orderId, label = '결제하기', small = false 
   const router = useRouter()
   const { show } = useToast()
   const [pending, setPending] = useState(false)
+
+  usePageRestore(() => {
+    setPending(false)
+    router.refresh()
+  })
 
   async function handlePay() {
     setPending(true)

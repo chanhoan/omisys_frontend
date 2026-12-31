@@ -79,4 +79,37 @@ describe('CheckoutResult', () => {
     expect(screen.getByText('결제가 완료되지 않았습니다')).toBeVisible()
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  it.each(['success', 'fail'])('shows a cancelled order as cancelled after returning with status=%s', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => order('CANCELED')))
+    render(<CheckoutResult orderId="12" reason="사용자 취소" status={status} />)
+    await flush(60_000)
+
+    expect(screen.getByRole('heading', { name: '취소된 주문입니다' })).toBeVisible()
+    expect(screen.getByText('이 주문은 결제할 수 없습니다.')).toBeVisible()
+    expect(screen.getByText('사용한 쿠폰과 포인트는 돌려드립니다.')).toBeVisible()
+    expect(screen.getByText('#A-12')).toBeVisible()
+    expect(screen.getByText('주문 취소')).toHaveClass('status-cancelled')
+    expect(screen.queryByText('결제 실패')).not.toBeInTheDocument()
+    expect(screen.queryByText('사용자 취소')).not.toBeInTheDocument()
+    expect(screen.queryByText(/30분/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]))
+      .toEqual([['스토어 보기', '/shop'], ['주문 상세 보기', '/account/orders/12']])
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a pending order', () => order('PENDING_PAYMENT')],
+    ['no order', () => new Response(null, { status: 401 })],
+  ])('offers the retry window only after the lookup finds %s', async (_, reply) => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply()))
+    render(<CheckoutResult orderId="12" reason="사용자 취소" status="fail" />)
+
+    expect(screen.getByText('결제가 완료되지 않았습니다')).toBeVisible()
+    expect(screen.getByText('사용자 취소')).toBeVisible()
+    expect(screen.queryByText(/30분/)).not.toBeInTheDocument()
+    await flush()
+    expect(screen.getByText(/30분/)).toBeVisible()
+  })
 })

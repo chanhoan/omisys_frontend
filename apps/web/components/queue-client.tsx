@@ -11,6 +11,7 @@ import { ConfirmDialog } from './confirm-dialog'
 import { CloseIcon } from './icons'
 import { claimQueuedIntent, clearQueuedIntent, getQueuedIntent, type QueueIntent, rememberQueueIntent } from './queue-intent-store'
 import { Sentences } from './sentences'
+import { usePageRestore } from './use-page-restore'
 
 type QueueView =
   | { kind: 'checking' }
@@ -177,6 +178,11 @@ export function QueueClient({ returnHref = '/shop', nextHref }: QueueClientProps
       if (timerRef.current) clearTimeout(timerRef.current)
     }
   }, [nextHref, poll])
+
+  // 처리 중 화면이 되살아났다면 주문은 이미 만들어졌다. 주문 내역으로 안내한다.
+  usePageRestore(() => {
+    setView((current) => current.kind === 'replaying' ? { kind: 'unconfirmed' } : current)
+  })
 
   const holdsRequest = view.kind === 'waiting' && getQueuedIntent() !== null
 

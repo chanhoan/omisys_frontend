@@ -13,6 +13,7 @@ import { FormErrorBox } from './form-error-box'
 import { LockIcon, PinIcon } from './icons'
 import { rememberQueueIntent } from './queue-intent-store'
 import { StateBlock } from './state-block'
+import { usePageRestore } from './use-page-restore'
 
 interface CheckoutFormProps {
   addresses: Address[]
@@ -99,7 +100,7 @@ function couponConditions(coupon: Coupon): string {
 
 export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFormProps) {
   const router = useRouter()
-  const { state, clear } = useCart()
+  const { state, clear, syncSession } = useCart()
   const [addressId, setAddressId] = useState<number | ''>(addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? '')
   const [selectedCouponId, setSelectedCouponId] = useState<number | null>(null)
   const [pointInput, setPointInput] = useState('0')
@@ -120,6 +121,13 @@ export function CheckoutForm({ addresses, availablePoints, coupons }: CheckoutFo
     })
     return () => { cancelled = true }
   }, [hasCoupons, productIdKey])
+
+  usePageRestore(() => {
+    // 결제 페이지로 갈 때 주문은 이미 만들어졌고 서버 장바구니도 비었다. 다시 제출하면 새 주문이다.
+    idempotencyKey.current = null
+    setPending(false)
+    void syncSession()
+  })
 
   const subtotal = state.items.reduce(
     (sum, item) => sum + item.discountedPrice * item.quantity,

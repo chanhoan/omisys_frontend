@@ -60,6 +60,21 @@ describe('OrderActions', () => {
     expect(fetch).toHaveBeenCalledWith('/api/orders/3/checkout', { method: 'POST' })
   })
 
+  it('re-enables payment and reloads the order when Back restores the page', async () => {
+    reply(200, { data: { orderId: 3, checkoutUrl: 'https://pay.toss.im/x' } })
+    render(<OrderActions orderId={3} orderState="PENDING_PAYMENT" />)
+    fireEvent.click(screen.getByRole('button', { name: '결제하기' }))
+    await waitFor(() => expect(assign).toHaveBeenCalled())
+
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: false }))
+    expect(screen.getByRole('button', { name: '결제 페이지 여는 중…' })).toBeDisabled()
+    expect(refresh).not.toHaveBeenCalled()
+
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }))
+    expect(screen.getByRole('button', { name: '결제하기' })).toBeEnabled()
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
   it.each([
     [409, { message: '결제를 기다리는 주문이 아닙니다.' }, '결제를 기다리는 주문이 아닙니다.'],
     [503, {}, '결제 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.'],
