@@ -35,7 +35,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     <h1>검색.</h1>
     <form action="/search" className="search-form" method="get">
       <label htmlFor="keyword">제품명, 브랜드, 색상으로 검색</label>
-      <div><input defaultValue={query} id="keyword" name="keyword" placeholder="예: 니트, 트라우저, 아이보리" type="search" /><button type="submit">검색</button></div>
+      <div><input defaultValue={query} id="keyword" name="keyword" placeholder="예: 니트, 원피스, 아이보리" type="search" /><button type="submit">검색</button></div>
     </form>
     {!query ? <><p className="eyebrow">추천 검색어</p><SuggestionLinks /><p className="search-hint">색상, 소재, 사이즈로도 검색할 수 있습니다.</p></> : null}
     {query && results === null ? <StateBlock
