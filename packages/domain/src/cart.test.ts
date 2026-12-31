@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cartReducer, createEmptyCart, getCartSummary, getPurchaseLimit, toCartItem } from './cart'
+import { cartReducer, createEmptyCart, getCartSummary, getPurchaseLimit, getShippingFee, toCartItem } from './cart'
 import { catalogProducts } from './fixtures'
 
 describe('cartReducer', () => {
@@ -82,5 +82,12 @@ describe('per-user purchase limit of 0', () => {
     const raised = cartReducer(added, { type: 'setQuantity', productId: limited.productId, quantity: 9 })
 
     expect(raised.items[0].quantity).toBe(2)
+  })
+})
+
+describe('getShippingFee', () => {
+  it('charges 3,000 won below 20,000 won and nothing from it', () => {
+    expect(getShippingFee(19_999)).toBe(3_000)
+    expect(getShippingFee(20_000)).toBe(0)
   })
 })

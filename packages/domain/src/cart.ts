@@ -56,6 +56,14 @@ export function getPurchaseLimit(limit: number | null | undefined): number | nul
   return limit == null || limit === 0 ? null : limit
 }
 
+// 쿠폰·포인트 적용 전 상품 금액으로 판단한다. SOURCE: ../omisys order-service Order.java calculatePrice
+export const FREE_SHIPPING_THRESHOLD = 20_000
+export const SHIPPING_FEE = 3_000
+
+export function getShippingFee(subtotal: number): number {
+  return subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE
+}
+
 function cappedQuantity(item: CartItemView, quantity: number): number {
   const limit = getPurchaseLimit(item.limitCountPerUser)
   return limit != null ? Math.min(quantity, limit) : quantity
